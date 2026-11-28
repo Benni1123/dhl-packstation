@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0b1
 
 - Show display or app operation and regular station access hours on both cards.
 
