@@ -47,7 +47,13 @@ export function scheduledAccess(hours, now = new Date()) {
     if (start <= minute && minute < end) {
       return end - minute >= 7 * DAY_MINUTES ? { state: "always" } : boundary("open", end);
     }
-    if (start > minute) return schedule[day].length ? boundary("closed", start) : { state: "unknown" };
+    if (start > minute) {
+      if (!schedule[day].length) return { state: "unknown" };
+      for (let offset = 1; offset < Math.floor(start / DAY_MINUTES); offset++) {
+        if (!schedule[(day + offset) % 7].length) return { state: "closed" };
+      }
+      return boundary("closed", start);
+    }
   }
   return { state: "unknown" };
 }

@@ -84,6 +84,11 @@ def scheduled_access(
             return boundary("open", end)
         if start > minute:
             if WEEKDAYS[day] in hours.weekdays:
-                return boundary("closed", start)
+                if all(
+                    WEEKDAYS[(day + offset) % 7] in hours.weekdays
+                    for offset in range(1, start // DAY_MINUTES)
+                ):
+                    return boundary("closed", start)
+                return "closed", None, None
             break
     return "unknown", None, None

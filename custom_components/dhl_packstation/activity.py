@@ -210,11 +210,17 @@ class PackstationActivity:
                 if german
                 else f"Scheduled access until {day} {time}"
             )
-        elif access == "closed":
+        elif access == "closed" and time:
             access_text = (
                 f"Zugang laut Plan ab {day} {time}"
                 if german
                 else f"Scheduled access from {day} {time}"
+            )
+        elif access == "closed":
+            access_text = (
+                "Laut Wochenplan derzeit kein Zugang"
+                if german
+                else "Closed according to the weekly schedule"
             )
         else:
             access_text = "Zugangszeit unbekannt" if german else "Access hours unknown"

@@ -11,6 +11,8 @@ export const COPY = {
     accessHours: "Zugangszeiten", openingHours: "Öffnungszeiten", unknownHours: "Keine Angabe", aroundClock: "Rund um die Uhr", nextDay: "Folgetag",
     allowLarger: "Größere Fächer erlauben", requireAccess: "Nur während der Zugangszeit melden",
     scheduledAlways: "Zugang rund um die Uhr", scheduledUnknown: "Zugang unbekannt",
+    scheduledClosed: "Derzeit kein Zugang",
+    fitButAccess: "Fächer passen",
     scheduledUntil: time => `Zugang bis ${time}`, scheduledFrom: time => `Zugang ab ${time}`,
     allocated: (count, size, candidate) => `${count}× ${size} im Fach ${candidate}`,
     compartmentMatch: sizes => `Passende Fächer · ${sizes}`, scheduleBasis: "Zugang laut DHL-Wochenplan",
@@ -34,6 +36,8 @@ export const COPY = {
     accessHours: "Access hours", openingHours: "Opening hours", unknownHours: "Not reported", aroundClock: "Open 24/7", nextDay: "next day",
     allowLarger: "Allow larger compartments", requireAccess: "Notify only during access hours",
     scheduledAlways: "Access 24/7", scheduledUnknown: "Access unknown",
+    scheduledClosed: "Currently closed",
+    fitButAccess: "Compartments fit",
     scheduledUntil: time => `Access until ${time}`, scheduledFrom: time => `Access from ${time}`,
     allocated: (count, size, candidate) => `${count}× ${size} in a size ${candidate} compartment`,
     compartmentMatch: sizes => `Matching compartments · ${sizes}`, scheduleBasis: "Access based on DHL’s weekly schedule",
@@ -140,6 +144,7 @@ export function stationAccess(station, hass, now) {
   const access = scheduledAccess(station.entities.source_timestamp?.attributes?.station_hours, now);
   if (access.state === "always") return { ...access, label: copy.scheduledAlways };
   if (access.state === "unknown") return { ...access, label: copy.scheduledUnknown };
+  if (!access.time) return { ...access, label: copy.scheduledClosed };
   const day = new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" })
     .format(new Date(Date.UTC(2026, 0, 5 + access.weekday)));
   const time = access.offset ? `${day} ${access.time}` : access.time;

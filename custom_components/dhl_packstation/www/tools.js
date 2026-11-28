@@ -1,5 +1,5 @@
 import { SIZES, escapeHTML as esc, language } from "./data.js";
-import { COPY, coordinates, fitLabel, packageFit } from "./station-view.js";
+import { COPY, coordinates, fitLabel, packageFit, stationAccess } from "./station-view.js";
 import { alarmPanel, mapPanel, toolButton, toolsStyles } from "./tools-view.js";
 
 class PackstationTools extends HTMLElement {
@@ -14,7 +14,7 @@ class PackstationTools extends HTMLElement {
     });
     this.shadowRoot.addEventListener("submit", (event) => this._submit(event));
     this.shadowRoot.addEventListener("input", (event) => {
-      if ([...SIZES, "allow_larger"].includes(event.target.name)) {
+      if (SIZES.includes(event.target.name) || ["allow_larger", "require_access"].includes(event.target.name)) {
         this._updateFit();
         this.dispatchEvent(new Event("packstation-demand"));
       }
@@ -55,6 +55,11 @@ class PackstationTools extends HTMLElement {
     return this.shadowRoot.querySelector('input[name="allow_larger"]')?.checked ?? false;
   }
 
+  get requireAccess() {
+    if (this._alarm?.sizes) return this._alarm.require_access === true;
+    return this.shadowRoot.querySelector('input[name="require_access"]')?.checked ?? false;
+  }
+
   includesStation(id) {
     const active = this._alarm?.stations;
     return active ? active.includes(id) : (!this._selected || this._selected.has(id));
@@ -65,7 +70,9 @@ class PackstationTools extends HTMLElement {
     this.shadowRoot.querySelectorAll(".station-fit").forEach((element, index) => {
       const fit = packageFit(this._stations[index], demand, this.allowLarger);
       element.className = `station-fit ${fit?.state ?? ""}`;
-      const label = fitLabel(fit, labels);
+      const label = fit?.state === "fits" && this.requireAccess
+        ? `${labels.fitButAccess} · ${stationAccess(this._stations[index], this._hass).label}`
+        : fitLabel(fit, labels);
       if (element.textContent !== label) element.textContent = label;
     });
   }

@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import threading
+from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -449,6 +450,39 @@ async def main():
             assert (
                 await alarm_button.locator(".tool-state").inner_text() == "Suche läuft"
             )
+            await page.clock.set_fixed_time(datetime(2026, 11, 30, 21, tzinfo=UTC))
+            await page.evaluate("multi.hass = makeHass()")
+            await tools.locator('input[name="s"]').fill("1")
+            await tools.locator('input[name="m"]').fill("2")
+            await tools.get_by_role("checkbox", name="Größere Fächer erlauben").check()
+            await tools.get_by_role(
+                "checkbox", name="Nur während der Zugangszeit melden"
+            ).check()
+            assert (
+                await multi.locator(".station").first.get_attribute("aria-label")
+                == "Packstation 182"
+            )
+            assert (
+                "Zugang rund um die Uhr"
+                in await multi.locator(".compare-label").first.inner_text()
+            )
+            assert (
+                await multi.locator(".compare-result").inner_text()
+                == "1 von 3 Stationen passen"
+            )
+            assert (
+                "Fächer passen · Zugang ab"
+                in await station_row.locator(".compare-label").inner_text()
+            )
+            await app_row.locator(".station-toggle").click()
+            assert (
+                await app_row.locator(".trip-assignment").inner_text()
+                == "1× S im Fach XL"
+            )
+            await multi.screenshot(path=str(artifact_dir / "trip-overview.png"))
+            await tools.get_by_role("button", name="Suche starten").click()
+            assert await page.evaluate("window.lastCall.data.allow_larger")
+            assert await page.evaluate("window.lastCall.data.require_access")
             await map_button.click()
             assert await alarm_button.get_attribute("aria-expanded") == "false"
             assert await map_button.get_attribute("aria-expanded") == "true"

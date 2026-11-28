@@ -117,9 +117,11 @@ class PackstationCard extends HTMLElement {
       const fit = this._tools?.includesStation(station.id) ? packageFit(station, demand, this._tools.allowLarger) : null;
       const access = fit?.state === "fits" ? stationAccess(station, this._hass, now) : null;
       if (fit) considered++;
-      if (access) matches++;
-      label.className = `compare-label ${fit?.state ?? label.dataset.state}`;
-      label.textContent = access ? `${fitLabel(fit, labels)} · ${access.label}` : (fit ? fitLabel(fit, labels) : label.dataset.default);
+      const blocked = access && this._tools.requireAccess && !["always", "open"].includes(access.state);
+      if (access && !blocked) matches++;
+      label.className = `compare-label ${blocked ? "partial" : fit?.state ?? label.dataset.state}`;
+      const text = access ? `${blocked ? labels.fitButAccess : fitLabel(fit, labels)} · ${access.label}` : (fit ? fitLabel(fit, labels) : label.dataset.default);
+      if (label.textContent !== text) label.textContent = text;
       if (access) label.title = labels.scheduleBasis;
       else label.removeAttribute("title");
       const substitutions = fit?.substitutions ?? [];
@@ -135,6 +137,7 @@ class PackstationCard extends HTMLElement {
       focus?.focus({ preventScroll: true });
     }
     result.hidden = !considered;
+    this.shadowRoot.querySelector(".access-plan-note").hidden = !considered;
     const label = labels.matches(matches, considered);
     if (result.textContent !== label) result.textContent = label;
   }

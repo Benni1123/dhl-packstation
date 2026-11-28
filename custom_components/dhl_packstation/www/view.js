@@ -39,6 +39,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
   return `<div class="overview">
     <div class="compare" role="region" aria-label="${esc(copy.comparison)}">
       <p class="compare-result" role="status" hidden></p>
+      <p class="access-plan-note" hidden>${esc(copy.scheduleBasis)}</p>
       <div class="compare-row compare-head"><span>${esc(copy.stationCol)}</span>${SIZES.map(size => `<span>${size.toUpperCase()}</span>`).join("")}</div>
       ${items.map((station, index) => {
         const state = status(station), meta = station.meta;
