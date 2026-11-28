@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0b2
 
 - Show display or app operation and regular station access hours on both cards.
 - Rank stations for a package request, optionally allow larger compartments and require scheduled access, and add navigation to alarm notifications.
