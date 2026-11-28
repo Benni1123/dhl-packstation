@@ -96,6 +96,8 @@ As a Home Assistant administrator:
 2. Select the stations to watch and where to send the notification. **HA inbox (no push)** adds a message to the Home Assistant notification bell. Select a device registered with the Companion app for push.
 3. Choose **Start search**. The search survives a restart and fires once when a single selected station reports enough fresh compartments. It can fire immediately. Choose **Stop search** to cancel or **New search** after a match.
 
+The comparison ranks selected stations with fitting compartments and scheduled access first. With no package request, it follows the card's configured order. Enable **Allow larger compartments** to use the smallest fitting compartment for each package whenever a larger size is needed. Enable **Notify only during access hours** to wait for a known window in the regular DHL schedule. The access plan does not include holiday exceptions. Mobile push notifications include the assigned sizes and Apple Maps and Google Maps directions when coordinates are available.
+
 Automations can use the same functions through `dhl_packstation.start_alarm` and `dhl_packstation.stop_alarm`.
 
 **Station map** loads on demand and shows the stations selected in the overview that have coordinates. Open directions in **Apple Maps** or **Google Maps** from the map panel or a station's details.

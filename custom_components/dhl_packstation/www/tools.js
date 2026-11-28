@@ -15,7 +15,7 @@ class PackstationTools extends HTMLElement {
     this.shadowRoot.addEventListener("submit", (event) => this._submit(event));
     this.shadowRoot.addEventListener("input", (event) => {
       if (SIZES.includes(event.target.name) || ["allow_larger", "require_access"].includes(event.target.name)) {
-        this._updateFit();
+        this.refreshFit();
         this.dispatchEvent(new Event("packstation-demand"));
       }
     });
@@ -34,11 +34,11 @@ class PackstationTools extends HTMLElement {
     this._showAlarm = config.show_package_alarm !== false
       && hass?.user?.is_admin !== false
       && stations.length > 0
-      && all.some(item => item.entities.free_total);
+      && all.some(item => item.entities.source_timestamp || item.entities.free_total);
     this._showMap = config.show_station_map !== false;
     if (this._map) this._map.hass = hass;
     this._render();
-    this._updateFit();
+    this.refreshFit();
   }
 
   get demand() {
@@ -65,14 +65,16 @@ class PackstationTools extends HTMLElement {
     return active ? active.includes(id) : (!this._selected || this._selected.has(id));
   }
 
-  _updateFit() {
+  refreshFit(now = new Date()) {
     const labels = COPY[language(this._hass)], demand = this.demand;
     this.shadowRoot.querySelectorAll(".station-fit").forEach((element, index) => {
       const fit = packageFit(this._stations[index], demand, this.allowLarger);
       element.className = `station-fit ${fit?.state ?? ""}`;
-      const label = fit?.state === "fits" && this.requireAccess
-        ? `${labels.fitButAccess} · ${stationAccess(this._stations[index], this._hass).label}`
-        : fitLabel(fit, labels);
+      const access = fit?.state === "fits" && this.requireAccess ? stationAccess(this._stations[index], this._hass, now) : null;
+      const blocked = access && !["open", "always"].includes(access.state);
+      const fitText = blocked ? labels.fitButAccess : fitLabel(fit, labels);
+      element.classList.toggle("fits", fit?.state === "fits" && !blocked);
+      const label = access ? `${fitText} · ${access.label}` : fitText;
       if (element.textContent !== label) element.textContent = label;
     });
   }
@@ -144,7 +146,8 @@ class PackstationTools extends HTMLElement {
 
   _render() {
     const labels = COPY[language(this._hass)];
-    this._alarm = this._all.find((item) => item.entities.free_total?.attributes.alarm)?.entities.free_total.attributes.alarm ?? {};
+    const alarm = this._all.map(({ entities }) => entities.source_timestamp?.attributes?.alarm ?? entities.free_total?.attributes?.alarm);
+    this._alarm = alarm.find(value => value?.status) ?? {};
     const mapItems = this._showMap ? this._stations.filter(coordinates) : [];
     const notifications = Object.keys(this._hass?.services?.notify || {}).filter((key) => key.startsWith("mobile_app_")).sort();
     const stations = this._stations.map((item) => [item.id, item.meta.station_number, item.meta.city || item.meta.postal_code]);

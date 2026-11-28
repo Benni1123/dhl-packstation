@@ -20,7 +20,11 @@ class PackstationCard extends HTMLElement {
   static getConfigElement() { return document.createElement("dhl-packstation-card-editor"); }
   connectedCallback() {
     if (this.overview && !this._accessTimer) {
-      this._accessTimer = setInterval(() => this._updateComparison(), 30_000);
+      this._accessTimer = setInterval(() => {
+        const now = new Date();
+        this._tools?.refreshFit(now);
+        this._updateComparison(now);
+      }, 30_000);
     }
   }
   disconnectedCallback() {
@@ -100,7 +104,7 @@ class PackstationCard extends HTMLElement {
     }
   }
 
-  _updateComparison() {
+  _updateComparison(now = new Date()) {
     const result = this.shadowRoot.querySelector(".compare-result");
     if (!result) return;
     const labels = COPY[language(this._hass)];
@@ -108,7 +112,6 @@ class PackstationCard extends HTMLElement {
     let matches = 0;
     const rows = [...this.shadowRoot.querySelectorAll(".station")];
     const byId = new Map(rows.map(row => [row.querySelector(".station-toggle").dataset.entity, row]));
-    const now = new Date();
     let considered = 0;
     const sorted = this._items.map(station => {
       const node = byId.get(station.id);
@@ -133,8 +136,12 @@ class PackstationCard extends HTMLElement {
     }).sort((a, b) => a.rank - b.rank);
     if (sorted.some(({ node }, index) => node !== rows[index])) {
       const focus = this.shadowRoot.activeElement;
-      for (const { node } of sorted) result.parentElement.append(node);
-      focus?.focus({ preventScroll: true });
+      let next = rows[0];
+      for (const { node } of sorted) {
+        if (node === next) next = next.nextElementSibling;
+        else result.parentElement.insertBefore(node, next);
+      }
+      if (this.shadowRoot.activeElement !== focus) focus?.focus({ preventScroll: true });
     }
     result.hidden = !considered;
     this.shadowRoot.querySelector(".access-plan-note").hidden = !considered;

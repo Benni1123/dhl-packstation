@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Show display or app operation and regular station access hours on both cards.
+- Rank stations for a package request, optionally allow larger compartments and require scheduled access, and add navigation to alarm notifications.
 
 ## 0.4.0
 

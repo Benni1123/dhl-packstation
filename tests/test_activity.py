@@ -59,6 +59,10 @@ async def test_waiting_alarm_ignores_stale_matches_and_persists(
     assert total.attributes["alarm"]["status"] == "waiting"
     assert "notifier" not in total.attributes["alarm"]
 
+    stored = dict(hass.data[DOMAIN].alarm)
+    stored.pop("allow_larger")
+    stored.pop("require_access")
+    await hass.data[DOMAIN].store.async_save({"history": {}, "alarm": stored})
     activity = PackstationActivity(hass)
     await activity.async_setup()
     assert activity.alarm_state["status"] == "waiting"
@@ -110,7 +114,10 @@ async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
     hass.services.async_register("notify", "mobile_app_test", notify)
     station["geoPosition"] = {"latitude": 49.4, "longitude": 8.4}
     station["liveStatus"].update(
-        freeCompartmentsS=0, freeCompartmentsM=2, freeCompartmentsL=1
+        freeCompartmentsS=0,
+        freeCompartmentsM=2,
+        freeCompartmentsL=1,
+        freeCompartmentsXl=None,
     )
     station["pfTimeinfos"] = [
         {"type": "ACCESS_TIME", "weekday": 5, "timeFrom": "01:15", "timeTo": "21:00"}
@@ -132,6 +139,9 @@ async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
         blocking=True,
     )
     notify.assert_not_called()
+    assert hass.states.get(entity_id(hass, "free_total")).state == "unavailable"
+    source = hass.states.get(entity_id(hass, "source_timestamp"))
+    assert source.attributes["alarm"]["status"] == "waiting"
 
     restored = PackstationActivity(hass)
     await restored.async_setup()

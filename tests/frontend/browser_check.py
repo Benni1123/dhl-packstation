@@ -483,6 +483,23 @@ async def main():
             await tools.get_by_role("button", name="Suche starten").click()
             assert await page.evaluate("window.lastCall.data.allow_larger")
             assert await page.evaluate("window.lastCall.data.require_access")
+            await page.evaluate("""() => {
+                const hass = makeHass();
+                for (const key of Object.keys(hass.states)) {
+                    if (key.endsWith("free_total")) delete hass.states[key];
+                }
+                hass.states["sensor.renamed_182_source_timestamp"].attributes.alarm = {
+                    status: "waiting", sizes: {s: 1, m: 2}, stations: ["1-33104182"],
+                    allow_larger: true, require_access: true,
+                };
+                multi.hass = hass;
+            }""")
+            assert await tools.get_by_role("button", name="Suche stoppen").is_visible()
+            assert (
+                await multi.locator(".compare-result").inner_text()
+                == "1 von 1 Stationen passen"
+            )
+            await page.evaluate("multi.hass = makeHass()")
             await map_button.click()
             assert await alarm_button.get_attribute("aria-expanded") == "false"
             assert await map_button.get_attribute("aria-expanded") == "true"

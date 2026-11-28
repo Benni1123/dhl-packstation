@@ -32,6 +32,8 @@ Die Mehrstationskarte zeigt die freien Fächer je Größe in einer Zeile pro Sta
 
 Die Einzelkarte und die Stationsdetails zeigen unter **Bedienung**, ob der Automat ein Display hat oder per App bedient wird. **Zugangszeiten** gibt die von DHL gemeldeten regelmäßigen Zeiten am Standort an. Falls DHL stattdessen nur Öffnungszeiten meldet, stehen diese unter **Öffnungszeiten**. Fehlende Tage erscheinen als **Keine Angabe**.
 
+Bei eingegebenen Paketen stehen passende ausgewählte Stationen mit Zugang laut Wochenplan zuerst. Mit **Größere Fächer erlauben** darf der Alarm ein größeres freies Fach zuordnen. **Nur während der Zugangszeit melden** wartet bei unbekanntem Zugang und außerhalb der regulären Zeiten. Feiertagsabweichungen sind im Wochenplan nicht enthalten. Ein Push-Treffer enthält die passenden Größen und bei vorhandenen Koordinaten zwei Routenbuttons.
+
 Wähle für einen Alarm die Stationen aus und drücke **Suche starten**. **HA-Glocke (ohne Push)** legt die Meldung in der Home-Assistant-Glocke ab. Für eine Push-Nachricht wählst du ein Gerät mit eingerichteter Home-Assistant-App und erlaubten Benachrichtigungen. Der Alarm meldet sich einmal, sobald eine ausgewählte Station für alle eingegebenen Pakete gleichzeitig passende Fächer meldet. Steuerung und Einrichtung erfordern ein HA-Administratorkonto.
 
 Die Routenlinks öffnen **Apple Karten** oder **Google Maps**. Die **Standortkarte** zeigt die Standorte gemeinsam in Home Assistant. Im Editor der Mehrstationskarte kannst du unter **Anzeige** den Paketalarm und die Standortkarte einzeln ein- oder ausblenden. Beide sind standardmäßig sichtbar. Ein laufender Paketalarm läuft auch nach dem Ausblenden weiter.
