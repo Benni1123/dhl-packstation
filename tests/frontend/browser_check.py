@@ -364,11 +364,9 @@ async def main():
                 await multi.locator(".compare-result").inner_text()
                 == "1 von 3 Stationen passen"
             )
-            assert await multi.locator(".compare-label").all_text_contents() == [
-                "Passt",
-                "Fehlt 1× S",
-                "Daten fehlen",
-            ]
+            compare_labels = await multi.locator(".compare-label").all_text_contents()
+            assert compare_labels[0].startswith("Passt · Zugang")
+            assert compare_labels[1:] == ["Fehlt 1× S", "Daten fehlen"]
             assert await tools.locator(".station-fit").all_text_contents() == [
                 "Passt",
                 "Fehlt 1× S",

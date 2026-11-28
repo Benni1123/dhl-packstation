@@ -58,12 +58,16 @@ export function toolButton(id, label, icon, status) {
   </button>`;
 }
 
-export function alarmPanel(labels, { state, requested, match, stations, selected, draft, notifications }) {
+export function alarmPanel(labels, { state, requested, match, compartments, stations, selected, draft, notifications }) {
   return `<section id="alarm" class="panel alarm" aria-label="${esc(labels.alarm)}" hidden><form>
-    ${state ? `<p class="alarm-status"><strong>${esc(labels[state])}</strong><span>${esc(requested)}${match ? ` · Packstation ${esc(match.meta.station_number)}` : ""}</span></p>` : `
+    ${state ? `<p class="alarm-status"><strong>${esc(labels[state])}</strong><span>${esc(requested)}${match ? ` · Packstation ${esc(match.meta.station_number)}` : ""}</span>${compartments && compartments !== requested ? `<span>${esc(labels.compartmentMatch(compartments))}</span>` : ""}</p>` : `
     <fieldset><legend>${esc(labels.sizes)}</legend><div class="pack-counts">
       ${SIZES.map(size => `<label>${size.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="99" step="1" name="${size}" value="${esc(draft?.get(size) ?? 0)}"></label>`).join("")}
     </div></fieldset>
+    <div class="alarm-options">
+      <label class="station-choice"><input type="checkbox" name="allow_larger" ${draft?.has("allow_larger") ? "checked" : ""}><span class="station-caption">${esc(labels.allowLarger)}</span></label>
+      <label class="station-choice"><input type="checkbox" name="require_access" ${draft?.has("require_access") ? "checked" : ""}><span class="station-caption">${esc(labels.requireAccess)}</span></label>
+    </div>
     <fieldset><legend>${esc(labels.select)}</legend><ul class="station-list">
       ${stations.map(([id, number, city]) => `<li><label class="station-choice"><input type="checkbox" name="station" value="${esc(id)}" ${(!selected || selected.has(id)) ? "checked" : ""}><span class="station-caption">Packstation ${esc(number)} · ${esc(city)}<small class="station-fit"></small></span></label></li>`).join("")}
     </ul></fieldset>

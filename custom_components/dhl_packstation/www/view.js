@@ -58,6 +58,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
             <span class="compare-label ${state}" data-default="${esc(label)}" data-state="${state}">${esc(label)}</span>
           </button>${counts}</div>
           <div class="station-detail" id="station-${index}" ${open ? "" : "hidden"}>
+            <p class="trip-assignment" hidden></p>
             <p class="address">${esc([name, meta.address, [meta.postal_code, meta.city].filter(Boolean).join(" ")].filter(Boolean).join(" · "))}</p>
             ${updated(station, hass)}${stationSummary(station, hass, false)}
           </div>

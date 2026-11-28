@@ -1,6 +1,6 @@
 import { escapeHTML as esc, language, status, SIZES, availableCount } from "./data.js";
 
-const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+import { WEEKDAYS, fitCompartments, scheduledAccess, weeklyWindows } from "./trip.js";
 
 export const COPY = {
   de: {
@@ -9,6 +9,11 @@ export const COPY = {
     forecastLevels: ["Keine Angabe", "Niedrige Auslastung", "Mittlere Auslastung", "Hohe Auslastung"],
     operation: "Bedienung", controls: { display: "Mit Display", app: "Ohne Display · per App", app_and_display: "Mit Display und App" },
     accessHours: "Zugangszeiten", openingHours: "Öffnungszeiten", unknownHours: "Keine Angabe", aroundClock: "Rund um die Uhr", nextDay: "Folgetag",
+    allowLarger: "Größere Fächer erlauben", requireAccess: "Nur während der Zugangszeit melden",
+    scheduledAlways: "Zugang rund um die Uhr", scheduledUnknown: "Zugang unbekannt",
+    scheduledUntil: time => `Zugang bis ${time}`, scheduledFrom: time => `Zugang ab ${time}`,
+    allocated: (count, size, candidate) => `${count}× ${size} im Fach ${candidate}`,
+    compartmentMatch: sizes => `Passende Fächer · ${sizes}`, scheduleBasis: "Zugang laut DHL-Wochenplan",
     missing: "Noch zu wenig Daten", few: "Wenige frei", many: "Viele frei", none: "Keine frei",
     alarm: "Paketalarm", map: "Standortkarte", select: "Stationen", notify: "Benachrichtigung",
     tools: "Kartenfunktionen", mapLoading: "Karte wird geladen …", mapError: "Karte konnte nicht geladen werden.",
@@ -27,6 +32,11 @@ export const COPY = {
     forecastLevels: ["No estimate", "Low utilization", "Medium utilization", "High utilization"],
     operation: "Operation", controls: { display: "With display", app: "App only · no display", app_and_display: "With display and app" },
     accessHours: "Access hours", openingHours: "Opening hours", unknownHours: "Not reported", aroundClock: "Open 24/7", nextDay: "next day",
+    allowLarger: "Allow larger compartments", requireAccess: "Notify only during access hours",
+    scheduledAlways: "Access 24/7", scheduledUnknown: "Access unknown",
+    scheduledUntil: time => `Access until ${time}`, scheduledFrom: time => `Access from ${time}`,
+    allocated: (count, size, candidate) => `${count}× ${size} in a size ${candidate} compartment`,
+    compartmentMatch: sizes => `Matching compartments · ${sizes}`, scheduleBasis: "Access based on DHL’s weekly schedule",
     missing: "Not enough data yet", few: "Few free", many: "Many free", none: "None free",
     alarm: "Package alarm", map: "Station map", select: "Stations", notify: "Notification",
     tools: "Card actions", mapLoading: "Loading map …", mapError: "The map could not be loaded.",
@@ -44,12 +54,7 @@ export const COPY = {
 function stationProfile(attributes, dayLabel, labels) {
   const controls = attributes?.station_controls;
   const hours = attributes?.station_hours;
-  const schedule = WEEKDAYS.map(day => {
-    const windows = hours?.weekdays?.[day];
-    if (!Array.isArray(windows)) return [];
-    return windows.filter(window => Array.isArray(window) && window.length === 2
-      && window.every(time => typeof time === "string" && /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)));
-  });
+  const schedule = weeklyWindows(hours);
   let times = esc(labels.unknownHours);
   if (schedule.every(windows => windows.length === 1 && windows[0][0] === "00:00" && windows[0][1] === "24:00")) {
     times = esc(labels.aroundClock);
@@ -120,17 +125,23 @@ export function directions(station, hass) {
   return `<span class="directions">${links.map(([label, url]) => `<a href="${esc(url)}" aria-label="${esc(`${label} · ${name}`)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join("")}</span>`;
 }
 
-export function packageFit(station, demand) {
-  const needed = SIZES.filter(size => Number.isInteger(demand[size]) && demand[size] > 0);
-  if (!needed.length) return null;
-  const counts = needed.map(size => [size, availableCount(station, size)]);
-  const shortages = counts.filter(([size, count]) => count !== null && count < demand[size])
-    .map(([size, count]) => `${demand[size] - count}× ${size.toUpperCase()}`);
-  if (shortages.length) return { state: "shortage", shortages };
-  return { state: counts.some(([, count]) => count === null) ? "noData" : "fits" };
+export function packageFit(station, demand, allowLarger = false) {
+  const counts = Object.fromEntries(SIZES.map(size => [size, availableCount(station, size)]));
+  return fitCompartments(demand, counts, allowLarger);
 }
 
 export function fitLabel(fit, copy) {
   if (!fit) return "";
   return fit.shortages ? `${copy.shortage} ${fit.shortages.join(", ")}` : copy[fit.state];
+}
+
+export function stationAccess(station, hass, now) {
+  const lang = language(hass), copy = COPY[lang];
+  const access = scheduledAccess(station.entities.source_timestamp?.attributes?.station_hours, now);
+  if (access.state === "always") return { ...access, label: copy.scheduledAlways };
+  if (access.state === "unknown") return { ...access, label: copy.scheduledUnknown };
+  const day = new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" })
+    .format(new Date(Date.UTC(2026, 0, 5 + access.weekday)));
+  const time = access.offset ? `${day} ${access.time}` : access.time;
+  return { ...access, label: access.state === "open" ? copy.scheduledUntil(time) : copy.scheduledFrom(time) };
 }

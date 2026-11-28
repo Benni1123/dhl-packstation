@@ -14,7 +14,7 @@ class PackstationTools extends HTMLElement {
     });
     this.shadowRoot.addEventListener("submit", (event) => this._submit(event));
     this.shadowRoot.addEventListener("input", (event) => {
-      if (SIZES.includes(event.target.name)) {
+      if ([...SIZES, "allow_larger"].includes(event.target.name)) {
         this._updateFit();
         this.dispatchEvent(new Event("packstation-demand"));
       }
@@ -22,6 +22,7 @@ class PackstationTools extends HTMLElement {
     this.shadowRoot.addEventListener("change", (event) => {
       if (event.target.name === "station") {
         this._selected = new Set(new FormData(event.target.form).getAll("station"));
+        this.dispatchEvent(new Event("packstation-demand"));
       }
     });
   }
@@ -49,10 +50,20 @@ class PackstationTools extends HTMLElement {
     return Object.fromEntries(SIZES.map((size) => [size, Number(data.get(size))]));
   }
 
+  get allowLarger() {
+    if (this._alarm?.sizes) return this._alarm.allow_larger === true;
+    return this.shadowRoot.querySelector('input[name="allow_larger"]')?.checked ?? false;
+  }
+
+  includesStation(id) {
+    const active = this._alarm?.stations;
+    return active ? active.includes(id) : (!this._selected || this._selected.has(id));
+  }
+
   _updateFit() {
     const labels = COPY[language(this._hass)], demand = this.demand;
     this.shadowRoot.querySelectorAll(".station-fit").forEach((element, index) => {
-      const fit = packageFit(this._stations[index], demand);
+      const fit = packageFit(this._stations[index], demand, this.allowLarger);
       element.className = `station-fit ${fit?.state ?? ""}`;
       const label = fitLabel(fit, labels);
       if (element.textContent !== label) element.textContent = label;
@@ -70,6 +81,8 @@ class PackstationTools extends HTMLElement {
       payload = this.demand;
       payload.stations = data.getAll("station");
       payload.notifier = data.get("notifier");
+      if (data.has("allow_larger")) payload.allow_larger = true;
+      if (data.has("require_access")) payload.require_access = true;
       if (!payload.stations.length || !SIZES.some((size) => payload[size])) {
         this.shadowRoot.querySelector(".feedback").textContent = labels.empty;
         return;
@@ -149,7 +162,7 @@ class PackstationTools extends HTMLElement {
         ${this._showAlarm ? toolButton("alarm", labels.alarm, "mdi:bell-outline", badge) : ""}
         ${this._showMap ? toolButton("map", labels.map, "mdi:map-outline") : ""}
       </div>
-      ${this._showAlarm ? alarmPanel(labels, { state, requested, match, stations, selected: this._selected, draft, notifications }) : ""}
+      ${this._showAlarm ? alarmPanel(labels, { state, requested, match, compartments: this._alarm.compartments, stations, selected: this._selected, draft, notifications }) : ""}
       ${this._showMap ? mapPanel(labels, mapItems, this._hass) : ""}`;
     this._mapEntities = mapItems.map(item => ({ entity: item.entities.free_total.entityId, name: `Packstation ${item.meta.station_number}`, label_mode: "state" }));
     if (locations === this._locations && this._map) this.shadowRoot.querySelector(".map-content")?.append(this._map);
