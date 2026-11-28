@@ -80,11 +80,25 @@ class SourceTimestampSensor(PackstationEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Expose weekday utilization even without a live observation."""
+        """Expose station metadata even without a live observation."""
         attrs = super().extra_state_attributes
-        if forecast := self.coordinator.data.weekday_utilization:
+        data = self.coordinator.data
+        attrs["alarm"] = self.coordinator.activity.alarm_state
+        if forecast := data.weekday_utilization:
             attrs["dhl_weekday_utilization"] = forecast
+        if data.station_controls is not None:
+            attrs["station_controls"] = data.station_controls
+        if hours := data.station_hours:
+            attrs["station_hours"] = {"kind": hours.kind, "weekdays": hours.weekdays}
         return attrs
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_ALARM_UPDATED, self.async_write_ha_state
+            )
+        )
 
 
 class TotalSensor(CompartmentSensor):

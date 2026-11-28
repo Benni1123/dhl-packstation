@@ -32,4 +32,12 @@ start_alarm:
     notifier:
       selector:
         text:
+    allow_larger:
+      default: false
+      selector:
+        boolean:
+    require_access:
+      default: false
+      selector:
+        boolean:
 stop_alarm:

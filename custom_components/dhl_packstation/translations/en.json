@@ -95,6 +95,14 @@
           "name": "XL",
           "description": "Number of packages of this size."
         },
+        "allow_larger": {
+          "name": "Allow larger compartments",
+          "description": "Assign a larger free compartment when needed."
+        },
+        "require_access": {
+          "name": "Notify only during access hours",
+          "description": "Wait for a window in DHL’s weekly access schedule."
+        },
         "notifier": {
           "name": "Notification channel",
           "description": "Mobile app action name without notify. Leave blank for a Home Assistant notification."

@@ -1,0 +1,21 @@
+{
+  "allocation": [
+    {"demand":{"s":1,"m":2},"counts":{"s":0,"m":2,"l":1,"xl":0},"larger":true,"fits":true,"substitutions":[{"count":1,"size":"s","candidate":"l"}]},
+    {"demand":{"s":1,"m":2},"counts":{"s":0,"m":2,"l":1,"xl":0},"larger":false,"fits":false,"shortages":["1× S"]},
+    {"demand":{"s":1,"m":1},"counts":{"s":0,"m":1,"l":0,"xl":0},"larger":true,"fits":false,"shortages":["1× S"]},
+    {"demand":{"s":1},"counts":{"s":null,"m":1,"l":null,"xl":0},"larger":true,"fits":true,"substitutions":[{"count":1,"size":"s","candidate":"m"}]},
+    {"demand":{"m":1},"counts":{"s":7,"m":0,"l":null,"xl":0},"larger":true,"fits":false,"unknown":true},
+    {"demand":{"s":1,"xl":1},"counts":{"s":null,"m":0,"l":0,"xl":0},"larger":true,"fits":false,"shortages":["1× XL"]}
+  ],
+  "access": [
+    {"hours":{"kind":"access","weekdays":{"mon":[["07:00","12:00"],["13:00","21:00"]]}},"at":"2026-11-30T06:00:00Z","state":"open","offset":0,"time":"12:00"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["07:00","12:00"],["13:00","21:00"]]}},"at":"2026-11-30T11:00:00Z","state":"closed","offset":0,"time":"13:00"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["07:00","21:00"]],"tue":[["07:00","21:00"]]}},"at":"2026-11-30T20:00:00Z","state":"closed","offset":1,"time":"07:00"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["22:00","01:00"]]}},"at":"2026-11-30T23:30:00Z","state":"open","offset":0,"time":"01:00"},
+    {"hours":{"kind":"access","weekdays":{"sun":[["22:00","01:00"]]}},"at":"2026-11-29T23:30:00Z","state":"open","offset":0,"time":"01:00"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["07:00","21:00"]]}},"at":"2026-11-29T13:00:00Z","state":"unknown"},
+    {"hours":{"kind":"opening","weekdays":{"mon":[["07:00","21:00"]]}},"at":"2026-11-30T13:00:00Z","state":"unknown"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["07:00","21:00"]],"thu":[["07:00","21:00"]]}},"at":"2026-11-30T20:00:00Z","state":"closed"},
+    {"hours":{"kind":"access","weekdays":{"mon":[["00:00","24:00"]],"tue":[["00:00","24:00"]],"wed":[["00:00","24:00"]],"thu":[["00:00","24:00"]],"fri":[["00:00","24:00"]],"sat":[["00:00","24:00"]],"sun":[["00:00","24:00"]]}},"at":"2026-07-06T21:59:00Z","state":"always"}
+  ]
+}

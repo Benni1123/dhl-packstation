@@ -1,6 +1,6 @@
 # DHL Packstation – Installation
 
-Version: **0.4.0**, benötigt **Home Assistant 2026.10.4 oder neuer**.
+Version: **0.5.0**, benötigt **Home Assistant 2026.10.4 oder neuer**.
 
 ## Über Marketplace / HACS
 
@@ -29,6 +29,10 @@ Nach der Einrichtung den Browser einmal neu laden. Dann im Dashboard „Bearbeit
 Die Karte im visuellen Editor auswählen und die Station(en) einstellen. In der Übersicht kannst du die ausgewählten Stationen mit den Pfeiltasten nach oben oder unten verschieben. Die Karte übernimmt die Reihenfolge aus der `stations`-Liste, auch bei bereits bestehenden Listen. Ohne Auswahl zeigt die Übersicht alle eingerichteten Stationen, sortiert nach Postleitzahl und dann nach Stationsnummer. „Genaue Fachzahlen anzeigen“ ersetzt „viele frei“ durch die konkrete Zahl. Ein Klick auf eine Fachgröße öffnet deren Sensorinformationen. Es ist kein zusätzliches Karten-Repository und kein manueller Ressourceneintrag nötig. Vorhandene Dashboards werden nicht automatisch verändert.
 
 Die Mehrstationskarte zeigt die freien Fächer je Größe in einer Zeile pro Station. Tippe auf einen Stationsnamen für Adresse, Aktualisierungszeit und Route. Im **Paketalarm** siehst du schon beim Eingeben, welche Station zum Beispiel **1× S und 2× M** aufnehmen kann und welche Fächer noch fehlen.
+
+Die Einzelkarte und die Stationsdetails zeigen unter **Bedienung**, ob der Automat ein Display hat oder per App bedient wird. **Zugangszeiten** gibt die von DHL gemeldeten regelmäßigen Zeiten am Standort an. Falls DHL stattdessen nur Öffnungszeiten meldet, stehen diese unter **Öffnungszeiten**. Fehlende Tage erscheinen als **Keine Angabe**.
+
+Bei eingegebenen Paketen stehen passende ausgewählte Stationen mit Zugang laut Wochenplan zuerst. Mit **Größere Fächer erlauben** darf der Alarm ein größeres freies Fach zuordnen. **Nur während der Zugangszeit melden** wartet bei unbekanntem Zugang und außerhalb der regulären Zeiten. Feiertagsabweichungen sind im Wochenplan nicht enthalten. Ein Push-Treffer enthält die passenden Größen und bei vorhandenen Koordinaten zwei Routenbuttons.
 
 Wähle für einen Alarm die Stationen aus und drücke **Suche starten**. **HA-Glocke (ohne Push)** legt die Meldung in der Home-Assistant-Glocke ab. Für eine Push-Nachricht wählst du ein Gerät mit eingerichteter Home-Assistant-App und erlaubten Benachrichtigungen. Der Alarm meldet sich einmal, sobald eine ausgewählte Station für alle eingegebenen Pakete gleichzeitig passende Fächer meldet. Steuerung und Einrichtung erfordern ein HA-Administratorkonto.
 

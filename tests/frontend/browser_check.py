@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import threading
+from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -294,6 +295,10 @@ async def main():
             assert await single.locator(".week li.missing").count() == 2
             assert await single.locator(".week li.none").count() == 1
             assert await single.locator(".station-summary strong").inner_text() == "29"
+            assert await single.locator(".station-profile dd").all_text_contents() == [
+                "Mit Display",
+                "Mo–Sa07:00–21:00SoKeine Angabe",
+            ]
             await single.locator(".week").screenshot(
                 path=str(artifact_dir / "weekday-trend.png")
             )
@@ -305,6 +310,10 @@ async def main():
             assert await details.get_attribute("aria-expanded") == "false"
             await details.click()
             assert await details.get_attribute("aria-expanded") == "true"
+            assert "Mo–Sa" in await station_row.locator(".station-profile").inner_text()
+            await station_row.locator(".station-detail").screenshot(
+                path=str(artifact_dir / "station-access.png")
+            )
             for service, host in [
                 ("Apple Karten", "maps.apple.com"),
                 ("Google Maps", "www.google.com"),
@@ -317,6 +326,14 @@ async def main():
                 assert route.hostname == host
                 assert parse_qs(route.query)["destination"] == ["49.42,8.41"]
             await details.click()
+
+            app_row = multi.get_by_role("region", name="Packstation 182", exact=True)
+            await app_row.locator(".station-toggle").click()
+            assert await app_row.locator(".station-profile dd").all_text_contents() == [
+                "Ohne Display · per App",
+                "Rund um die Uhr",
+            ]
+            await app_row.locator(".station-toggle").click()
 
             tools = multi.locator("dhl-packstation-tools")
             alarm_button = tools.locator('[data-panel="alarm"]')
@@ -348,11 +365,9 @@ async def main():
                 await multi.locator(".compare-result").inner_text()
                 == "1 von 3 Stationen passen"
             )
-            assert await multi.locator(".compare-label").all_text_contents() == [
-                "Passt",
-                "Fehlt 1× S",
-                "Daten fehlen",
-            ]
+            compare_labels = await multi.locator(".compare-label").all_text_contents()
+            assert compare_labels[0].startswith("Passt · Zugang")
+            assert compare_labels[1:] == ["Fehlt 1× S", "Daten fehlen"]
             assert await tools.locator(".station-fit").all_text_contents() == [
                 "Passt",
                 "Fehlt 1× S",
@@ -435,6 +450,56 @@ async def main():
             assert (
                 await alarm_button.locator(".tool-state").inner_text() == "Suche läuft"
             )
+            await page.clock.set_fixed_time(datetime(2026, 11, 30, 21, tzinfo=UTC))
+            await page.evaluate("multi.hass = makeHass()")
+            await tools.locator('input[name="s"]').fill("1")
+            await tools.locator('input[name="m"]').fill("2")
+            await tools.get_by_role("checkbox", name="Größere Fächer erlauben").check()
+            await tools.get_by_role(
+                "checkbox", name="Nur während der Zugangszeit melden"
+            ).check()
+            assert (
+                await multi.locator(".station").first.get_attribute("aria-label")
+                == "Packstation 182"
+            )
+            assert (
+                "Zugang rund um die Uhr"
+                in await multi.locator(".compare-label").first.inner_text()
+            )
+            assert (
+                await multi.locator(".compare-result").inner_text()
+                == "1 von 3 Stationen passen"
+            )
+            assert (
+                "Fächer passen · Zugang ab"
+                in await station_row.locator(".compare-label").inner_text()
+            )
+            await app_row.locator(".station-toggle").click()
+            assert (
+                await app_row.locator(".trip-assignment").inner_text()
+                == "1× S im Fach XL"
+            )
+            await multi.screenshot(path=str(artifact_dir / "trip-overview.png"))
+            await tools.get_by_role("button", name="Suche starten").click()
+            assert await page.evaluate("window.lastCall.data.allow_larger")
+            assert await page.evaluate("window.lastCall.data.require_access")
+            await page.evaluate("""() => {
+                const hass = makeHass();
+                for (const key of Object.keys(hass.states)) {
+                    if (key.endsWith("free_total")) delete hass.states[key];
+                }
+                hass.states["sensor.renamed_182_source_timestamp"].attributes.alarm = {
+                    status: "waiting", sizes: {s: 1, m: 2}, stations: ["1-33104182"],
+                    allow_larger: true, require_access: true,
+                };
+                multi.hass = hass;
+            }""")
+            assert await tools.get_by_role("button", name="Suche stoppen").is_visible()
+            assert (
+                await multi.locator(".compare-result").inner_text()
+                == "1 von 1 Stationen passen"
+            )
+            await page.evaluate("multi.hass = makeHass()")
             await map_button.click()
             assert await alarm_button.get_attribute("aria-expanded") == "false"
             assert await map_button.get_attribute("aria-expanded") == "true"

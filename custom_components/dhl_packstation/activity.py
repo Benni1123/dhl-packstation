@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from datetime import timedelta
-from zoneinfo import ZoneInfo
+from urllib.parse import quote
 
 import probatio
 from homeassistant.core import HomeAssistant, ServiceCall, callback
@@ -16,9 +16,9 @@ from homeassistant.util import dt as dt_util
 from .api import PackstationData, valid_primary_key
 from .const import COMPARTMENTS, CONF_PRIMARY_KEY, DOMAIN
 from .history import record_sample, weekday_totals
+from .trip import STATION_TIMEZONE, allocate, compartment_summary, scheduled_access
 
 SIGNAL_ALARM_UPDATED = f"{DOMAIN}_alarm_updated"
-STATION_TIMEZONE = ZoneInfo("Europe/Berlin")
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -58,6 +58,8 @@ class PackstationActivity:
                 {
                     probatio.Required("stations"): [_station_id],
                     probatio.Optional("notifier", default="none"): str,
+                    probatio.Optional("allow_larger", default=False): bool,
+                    probatio.Optional("require_access", default=False): bool,
                     **{
                         probatio.Optional(size, default=0): _count
                         for size in COMPARTMENTS
@@ -118,6 +120,8 @@ class PackstationActivity:
                 "sizes": sizes,
                 "stations": stations,
                 "notifier": notifier,
+                "allow_larger": call.data["allow_larger"],
+                "require_access": call.data["require_access"],
             }
             await self._async_save_alarm()
             entries = {entry.data[CONF_PRIMARY_KEY]: entry for entry in configured}
@@ -158,43 +162,101 @@ class PackstationActivity:
             await self._async_match(data, max_age)
 
     async def _async_match(self, data: PackstationData, max_age: timedelta) -> bool:
+        now = dt_util.utcnow()
         if (
             self.alarm.get("status") != "waiting"
             or data.primary_key not in self.alarm["stations"]
-            or not data.is_fresh(dt_util.utcnow(), max_age)
-            or any(
-                need
-                and (data.compartments[size] is None or data.compartments[size] < need)
-                for size, need in self.alarm["sizes"].items()
-            )
+            or not data.is_fresh(now, max_age)
         ):
             return False
         request = self.alarm
-        self.alarm = {**request, "status": "matched", "match": data.primary_key}
+        assignments, missing = allocate(
+            request["sizes"], data.compartments, request.get("allow_larger", False)
+        )
+        access, offset, time = scheduled_access(data.station_hours, now)
+        if (
+            missing
+            or request.get("require_access", False)
+            and access not in ("open", "always")
+        ):
+            return False
+        compartments = compartment_summary(assignments)
+        self.alarm = {
+            **request,
+            "status": "matched",
+            "match": data.primary_key,
+            "compartments": compartments,
+        }
         # Persist the claim before delivery so restart cannot dispatch the same alert twice.
         await self._async_save_alarm()
-        packages = " · ".join(
-            f"{count}× {size.upper()}"
-            for size, count in request["sizes"].items()
-            if count
-        )
         stamp = data.source_timestamp.astimezone(STATION_TIMEZONE).strftime(
             "%d.%m. %H:%M"
         )
         station = f"Packstation {data.station_number} · {data.postal_code} {data.city}"
-        title = (
-            "Passende Fächer frei"
-            if self.hass.config.language.startswith("de")
-            else "Matching compartments available"
+        german = self.hass.config.language.startswith("de")
+        title = "Passende Fächer frei" if german else "Matching compartments available"
+        day = (
+            now.astimezone(STATION_TIMEZONE).date() + timedelta(days=offset or 0)
+        ).strftime("%d.%m.")
+        if access == "always":
+            access_text = (
+                "Zugang laut Plan rund um die Uhr"
+                if german
+                else "Scheduled access 24/7"
+            )
+        elif access == "open":
+            access_text = (
+                f"Zugang laut Plan bis {day} {time}"
+                if german
+                else f"Scheduled access until {day} {time}"
+            )
+        elif access == "closed" and time:
+            access_text = (
+                f"Zugang laut Plan ab {day} {time}"
+                if german
+                else f"Scheduled access from {day} {time}"
+            )
+        elif access == "closed":
+            access_text = (
+                "Laut Wochenplan derzeit kein Zugang"
+                if german
+                else "Closed according to the weekly schedule"
+            )
+        else:
+            access_text = "Zugangszeit unbekannt" if german else "Access hours unknown"
+        message = (
+            f"{station}\n{data.address}\n{compartments}\n{access_text}\nDHL: {stamp}"
         )
-        message = f"{station}\n{data.address}\n{packages}\nDHL: {stamp}"
+        payload: dict = {"title": title, "message": message}
+        if data.coordinates is not None:
+            destination = quote(f"{data.coordinates[0]},{data.coordinates[1]}", safe="")
+            routes = [
+                (
+                    "Apple Karten" if german else "Apple Maps",
+                    f"https://maps.apple.com/directions?destination={destination}",
+                ),
+                (
+                    "Google Maps",
+                    f"https://www.google.com/maps/dir/?api=1&destination={destination}",
+                ),
+            ]
+            if request["notifier"] == "none":
+                links = " · ".join(f"[{label}]({url})" for label, url in routes)
+                payload["message"] = f"{message}\n\n{links}"
+            else:
+                payload["data"] = {
+                    "actions": [
+                        {"action": "URI", "title": label, "uri": url}
+                        for label, url in routes
+                    ]
+                }
         try:
             await self.hass.services.async_call(
                 "persistent_notification"
                 if request["notifier"] == "none"
                 else "notify",
                 "create" if request["notifier"] == "none" else request["notifier"],
-                {"title": title, "message": message},
+                payload,
                 blocking=True,
             )
         except HomeAssistantError:

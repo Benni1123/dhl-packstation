@@ -95,6 +95,14 @@
           "name": "XL",
           "description": "Anzahl der Pakete in dieser Größe."
         },
+        "allow_larger": {
+          "name": "Größere Fächer erlauben",
+          "description": "Bei Bedarf ein größeres freies Fach zuordnen."
+        },
+        "require_access": {
+          "name": "Nur während der Zugangszeit melden",
+          "description": "Auf ein Zeitfenster laut DHL-Wochenplan warten."
+        },
         "notifier": {
           "name": "Benachrichtigungskanal",
           "description": "Name der mobile_app-Aktion ohne notify. Leer lassen für eine Home-Assistant-Meldung."

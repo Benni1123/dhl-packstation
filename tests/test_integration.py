@@ -81,6 +81,12 @@ async def test_deinfach_setup_and_refresh(hass, aioclient_mock):
     assert device is not None
     assert device.manufacturer == "DeinFach"
     assert device.configuration_url.endswith("?address=27777%3A606")
+    assert (
+        hass.states.get(entity_id(hass, "source_timestamp", station_id)).attributes[
+            "station_controls"
+        ]
+        == "app_and_display"
+    )
     for size, count in {"s": "3", "m": "0", "l": "0", "xl": "0"}.items():
         assert (
             hass.states.get(entity_id(hass, f"free_{size}", station_id)).state == count
@@ -113,7 +119,18 @@ async def test_weekday_utilization_survives_missing_live_counts(
         json={
             **station,
             "liveStatus": None,
-            "pfOtherinfos": [{"type": "packstn_utilization_sun", "content": "2"}],
+            "pfOtherinfos": [
+                {"type": "packstn_utilization_sun", "content": "2"},
+                {"type": "packstation_type", "content": "PS-DE"},
+            ],
+            "pfTimeinfos": [
+                {
+                    "type": "OPENINGHOUR",
+                    "weekday": 2,
+                    "timeFrom": "07:00",
+                    "timeTo": "21:00",
+                }
+            ],
         },
     )
     await entry.runtime_data.async_refresh()
@@ -122,6 +139,11 @@ async def test_weekday_utilization_survives_missing_live_counts(
     assert hass.states.get(timestamp).state == "unknown"
     assert hass.states.get(timestamp).attributes["dhl_weekday_utilization"] == {
         "sun": 2
+    }
+    assert hass.states.get(timestamp).attributes["station_controls"] == "display"
+    assert hass.states.get(timestamp).attributes["station_hours"] == {
+        "kind": "opening",
+        "weekdays": {"tue": [("07:00", "21:00")]},
     }
 
     mock_dhl.clear_requests()

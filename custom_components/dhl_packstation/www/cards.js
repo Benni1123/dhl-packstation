@@ -3,7 +3,7 @@ import { styles } from "./styles.js";
 import { chevron, helpDialog, locker, overviewView, singleView } from "./view.js";
 import "./editor.js";
 import "./tools.js";
-import { COPY, fitLabel, packageFit } from "./station-view.js";
+import { COPY, fitLabel, packageFit, stationAccess } from "./station-view.js";
 
 class PackstationCard extends HTMLElement {
   constructor() {
@@ -18,6 +18,19 @@ class PackstationCard extends HTMLElement {
   }
 
   static getConfigElement() { return document.createElement("dhl-packstation-card-editor"); }
+  connectedCallback() {
+    if (this.overview && !this._accessTimer) {
+      this._accessTimer = setInterval(() => {
+        const now = new Date();
+        this._tools?.refreshFit(now);
+        this._updateComparison(now);
+      }, 30_000);
+    }
+  }
+  disconnectedCallback() {
+    clearInterval(this._accessTimer);
+    this._accessTimer = null;
+  }
   static getStubConfig(hass) {
     const station = stations(hass)[0];
     return station ? { station: station.id } : {};
@@ -91,21 +104,48 @@ class PackstationCard extends HTMLElement {
     }
   }
 
-  _updateComparison() {
+  _updateComparison(now = new Date()) {
     const result = this.shadowRoot.querySelector(".compare-result");
     if (!result) return;
     const labels = COPY[language(this._hass)];
     const demand = this._tools?.demand ?? {};
     let matches = 0;
-    const rows = [...this.shadowRoot.querySelectorAll(".compare-label")];
-    rows.forEach((row, index) => {
-      const fit = packageFit(this._items[index], demand);
-      if (fit?.state === "fits") matches++;
-      row.className = `compare-label ${fit?.state ?? row.dataset.state}`;
-      row.textContent = fit ? fitLabel(fit, labels) : row.dataset.default;
-    });
-    result.hidden = !Object.values(demand).some(value => Number.isInteger(value) && value > 0);
-    const label = labels.matches(matches, rows.length);
+    const rows = [...this.shadowRoot.querySelectorAll(".station")];
+    const byId = new Map(rows.map(row => [row.querySelector(".station-toggle").dataset.entity, row]));
+    let considered = 0;
+    const sorted = this._items.map(station => {
+      const node = byId.get(station.id);
+      const label = node.querySelector(".compare-label");
+      const assignment = node.querySelector(".trip-assignment");
+      const fit = this._tools?.includesStation(station.id) ? packageFit(station, demand, this._tools.allowLarger) : null;
+      const access = fit?.state === "fits" ? stationAccess(station, this._hass, now) : null;
+      if (fit) considered++;
+      const blocked = access && this._tools.requireAccess && !["always", "open"].includes(access.state);
+      if (access && !blocked) matches++;
+      label.className = `compare-label ${blocked ? "partial" : fit?.state ?? label.dataset.state}`;
+      const text = access ? `${blocked ? labels.fitButAccess : fitLabel(fit, labels)} · ${access.label}` : (fit ? fitLabel(fit, labels) : label.dataset.default);
+      if (label.textContent !== text) label.textContent = text;
+      if (access) label.title = labels.scheduleBasis;
+      else label.removeAttribute("title");
+      const substitutions = fit?.substitutions ?? [];
+      assignment.hidden = !substitutions.length;
+      assignment.textContent = substitutions.map(({ count, size, candidate }) =>
+        labels.allocated(count, size.toUpperCase(), candidate.toUpperCase())).join(" · ");
+      const rank = { always: 0, open: 0, unknown: 1, closed: 2 }[access?.state] ?? 3;
+      return { node, rank };
+    }).sort((a, b) => a.rank - b.rank);
+    if (sorted.some(({ node }, index) => node !== rows[index])) {
+      const focus = this.shadowRoot.activeElement;
+      let next = rows[0];
+      for (const { node } of sorted) {
+        if (node === next) next = next.nextElementSibling;
+        else result.parentElement.insertBefore(node, next);
+      }
+      if (this.shadowRoot.activeElement !== focus) focus?.focus({ preventScroll: true });
+    }
+    result.hidden = !considered;
+    this.shadowRoot.querySelector(".access-plan-note").hidden = !considered;
+    const label = labels.matches(matches, considered);
     if (result.textContent !== label) result.textContent = label;
   }
 }

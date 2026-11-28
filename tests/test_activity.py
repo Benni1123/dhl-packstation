@@ -59,6 +59,10 @@ async def test_waiting_alarm_ignores_stale_matches_and_persists(
     assert total.attributes["alarm"]["status"] == "waiting"
     assert "notifier" not in total.attributes["alarm"]
 
+    stored = dict(hass.data[DOMAIN].alarm)
+    stored.pop("allow_larger")
+    stored.pop("require_access")
+    await hass.data[DOMAIN].store.async_save({"history": {}, "alarm": stored})
     activity = PackstationActivity(hass)
     await activity.async_setup()
     assert activity.alarm_state["status"] == "waiting"
@@ -101,6 +105,62 @@ async def test_alarm_immediate_inbox_and_cancel(hass, entry, mock_dhl):
         )
     await hass.services.async_call(DOMAIN, "stop_alarm", blocking=True)
     assert hass.data[DOMAIN].alarm_state == {}
+
+
+async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
+    hass, entry, mock_dhl, station, freezer
+):
+    notify = AsyncMock()
+    hass.services.async_register("notify", "mobile_app_test", notify)
+    station["geoPosition"] = {"latitude": 49.4, "longitude": 8.4}
+    station["liveStatus"].update(
+        freeCompartmentsS=0,
+        freeCompartmentsM=2,
+        freeCompartmentsL=1,
+        freeCompartmentsXl=None,
+    )
+    station["pfTimeinfos"] = [
+        {"type": "ACCESS_TIME", "weekday": 5, "timeFrom": "01:15", "timeTo": "21:00"}
+    ]
+    mock_dhl.clear_requests()
+    mock_dhl.get(DETAIL_URL, json=station)
+    await setup(hass, entry)
+    await hass.services.async_call(
+        DOMAIN,
+        "start_alarm",
+        {
+            "stations": [STATION],
+            "s": 1,
+            "m": 2,
+            "notifier": "mobile_app_test",
+            "allow_larger": True,
+            "require_access": True,
+        },
+        blocking=True,
+    )
+    notify.assert_not_called()
+    assert hass.states.get(entity_id(hass, "free_total")).state == "unavailable"
+    source = hass.states.get(entity_id(hass, "source_timestamp"))
+    assert source.attributes["alarm"]["status"] == "waiting"
+
+    restored = PackstationActivity(hass)
+    await restored.async_setup()
+    assert (
+        restored.alarm_state["allow_larger"] and restored.alarm_state["require_access"]
+    )
+    entry.runtime_data.activity = restored
+    freezer.move_to("2026-11-13T00:15:00+00:00")
+    await entry.runtime_data.async_refresh()
+    await entry.runtime_data.async_refresh()
+
+    notify.assert_awaited_once()
+    payload = notify.call_args.args[0].data
+    assert "2× M · 1× L" in payload["message"]
+    assert "21:00" in payload["message"]
+    assert [action["uri"] for action in payload["data"]["actions"]] == [
+        "https://maps.apple.com/directions?destination=49.4%2C8.4",
+        "https://www.google.com/maps/dir/?api=1&destination=49.4%2C8.4",
+    ]
 
 
 @pytest.mark.parametrize(

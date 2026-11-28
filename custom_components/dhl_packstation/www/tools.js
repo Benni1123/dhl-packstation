@@ -1,5 +1,5 @@
 import { SIZES, escapeHTML as esc, language } from "./data.js";
-import { COPY, coordinates, fitLabel, packageFit } from "./station-view.js";
+import { COPY, coordinates, fitLabel, packageFit, stationAccess } from "./station-view.js";
 import { alarmPanel, mapPanel, toolButton, toolsStyles } from "./tools-view.js";
 
 class PackstationTools extends HTMLElement {
@@ -14,14 +14,15 @@ class PackstationTools extends HTMLElement {
     });
     this.shadowRoot.addEventListener("submit", (event) => this._submit(event));
     this.shadowRoot.addEventListener("input", (event) => {
-      if (SIZES.includes(event.target.name)) {
-        this._updateFit();
+      if (SIZES.includes(event.target.name) || ["allow_larger", "require_access"].includes(event.target.name)) {
+        this.refreshFit();
         this.dispatchEvent(new Event("packstation-demand"));
       }
     });
     this.shadowRoot.addEventListener("change", (event) => {
       if (event.target.name === "station") {
         this._selected = new Set(new FormData(event.target.form).getAll("station"));
+        this.dispatchEvent(new Event("packstation-demand"));
       }
     });
   }
@@ -33,11 +34,11 @@ class PackstationTools extends HTMLElement {
     this._showAlarm = config.show_package_alarm !== false
       && hass?.user?.is_admin !== false
       && stations.length > 0
-      && all.some(item => item.entities.free_total);
+      && all.some(item => item.entities.source_timestamp || item.entities.free_total);
     this._showMap = config.show_station_map !== false;
     if (this._map) this._map.hass = hass;
     this._render();
-    this._updateFit();
+    this.refreshFit();
   }
 
   get demand() {
@@ -49,12 +50,31 @@ class PackstationTools extends HTMLElement {
     return Object.fromEntries(SIZES.map((size) => [size, Number(data.get(size))]));
   }
 
-  _updateFit() {
+  get allowLarger() {
+    if (this._alarm?.sizes) return this._alarm.allow_larger === true;
+    return this.shadowRoot.querySelector('input[name="allow_larger"]')?.checked ?? false;
+  }
+
+  get requireAccess() {
+    if (this._alarm?.sizes) return this._alarm.require_access === true;
+    return this.shadowRoot.querySelector('input[name="require_access"]')?.checked ?? false;
+  }
+
+  includesStation(id) {
+    const active = this._alarm?.stations;
+    return active ? active.includes(id) : (!this._selected || this._selected.has(id));
+  }
+
+  refreshFit(now = new Date()) {
     const labels = COPY[language(this._hass)], demand = this.demand;
     this.shadowRoot.querySelectorAll(".station-fit").forEach((element, index) => {
-      const fit = packageFit(this._stations[index], demand);
+      const fit = packageFit(this._stations[index], demand, this.allowLarger);
       element.className = `station-fit ${fit?.state ?? ""}`;
-      const label = fitLabel(fit, labels);
+      const access = fit?.state === "fits" && this.requireAccess ? stationAccess(this._stations[index], this._hass, now) : null;
+      const blocked = access && !["open", "always"].includes(access.state);
+      const fitText = blocked ? labels.fitButAccess : fitLabel(fit, labels);
+      element.classList.toggle("fits", fit?.state === "fits" && !blocked);
+      const label = access ? `${fitText} · ${access.label}` : fitText;
       if (element.textContent !== label) element.textContent = label;
     });
   }
@@ -70,6 +90,8 @@ class PackstationTools extends HTMLElement {
       payload = this.demand;
       payload.stations = data.getAll("station");
       payload.notifier = data.get("notifier");
+      if (data.has("allow_larger")) payload.allow_larger = true;
+      if (data.has("require_access")) payload.require_access = true;
       if (!payload.stations.length || !SIZES.some((size) => payload[size])) {
         this.shadowRoot.querySelector(".feedback").textContent = labels.empty;
         return;
@@ -124,7 +146,8 @@ class PackstationTools extends HTMLElement {
 
   _render() {
     const labels = COPY[language(this._hass)];
-    this._alarm = this._all.find((item) => item.entities.free_total?.attributes.alarm)?.entities.free_total.attributes.alarm ?? {};
+    const alarm = this._all.map(({ entities }) => entities.source_timestamp?.attributes?.alarm ?? entities.free_total?.attributes?.alarm);
+    this._alarm = alarm.find(value => value?.status) ?? {};
     const mapItems = this._showMap ? this._stations.filter(coordinates) : [];
     const notifications = Object.keys(this._hass?.services?.notify || {}).filter((key) => key.startsWith("mobile_app_")).sort();
     const stations = this._stations.map((item) => [item.id, item.meta.station_number, item.meta.city || item.meta.postal_code]);
@@ -149,7 +172,7 @@ class PackstationTools extends HTMLElement {
         ${this._showAlarm ? toolButton("alarm", labels.alarm, "mdi:bell-outline", badge) : ""}
         ${this._showMap ? toolButton("map", labels.map, "mdi:map-outline") : ""}
       </div>
-      ${this._showAlarm ? alarmPanel(labels, { state, requested, match, stations, selected: this._selected, draft, notifications }) : ""}
+      ${this._showAlarm ? alarmPanel(labels, { state, requested, match, compartments: this._alarm.compartments, stations, selected: this._selected, draft, notifications }) : ""}
       ${this._showMap ? mapPanel(labels, mapItems, this._hass) : ""}`;
     this._mapEntities = mapItems.map(item => ({ entity: item.entities.free_total.entityId, name: `Packstation ${item.meta.station_number}`, label_mode: "state" }));
     if (locations === this._locations && this._map) this.shadowRoot.querySelector(".map-content")?.append(this._map);

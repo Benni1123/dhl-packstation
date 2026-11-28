@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Show display or app operation and regular station access hours on both cards.
+- Rank stations for a package request, optionally allow larger compartments and require scheduled access, and add navigation to alarm notifications.
+
 ## 0.4.0
 
 - Support DeinFach lockers listed by DHL, including live compartment counts when DHL provides them.
