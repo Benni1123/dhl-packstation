@@ -6,9 +6,13 @@ Diese Home-Assistant-Integration zeigt freie Fächer in den Größen **S, M, L u
 
 Die Integration ist ein unabhängiges Community-Projekt.
 
+<!-- ha-marketplace:exclude-start -->
+[![DHL Packstation im eigenen Home Assistant öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TimMixedIt&repository=dhl-packstation&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
 ## Installation
 
-1. Suche in **HACS** oder unter **Einstellungen → Marketplace** nach **DHL Packstation** und lade die Integration herunter. Der Marketplace befindet sich ab Home Assistant 2026.11 in den Einstellungen.
+1. Öffne **DHL Packstation** über den Button oder über **Einstellungen → Marketplace**. Bei Home Assistant vor 2026.11 findest du die Integration in **HACS**. Wähle **Installieren** im Marketplace bzw. **Herunterladen** in HACS.
 2. Starte Home Assistant neu und öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → DHL Packstation**.
 3. Gib die **PLZ der Station** und die Stationsnummer ein. Lässt du die Nummer leer, kannst du einen DHL- oder DeinFach-Automaten aus der Umgebungsliste wählen. Für weitere Stationen fügst du die Integration erneut hinzu.
 

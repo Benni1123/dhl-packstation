@@ -8,6 +8,10 @@ This is an independent community project, not an official DHL product. See the v
 
 [Latest stable release](https://github.com/TimMixedIt/dhl-packstation/releases/latest) · [Deutsche Installationsanleitung](docs/INSTALLATION_DE.md)
 
+<!-- ha-marketplace:exclude-start -->
+[![Open DHL Packstation in your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TimMixedIt&repository=dhl-packstation&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
 ## What it provides
 
 Each station becomes one device with seven entities:
@@ -33,7 +37,7 @@ Missing or invalid counts become unavailable individually. Missing, invalid, or 
 
 ### Marketplace / HACS
 
-Search for **DHL Packstation** in **HACS**, or under **Settings → Marketplace** on Home Assistant 2026.11 and newer, and download the integration. Restart Home Assistant, then go to **Settings → Devices & services → Add integration → DHL Packstation** to set up your station.
+Open **DHL Packstation** with the button or find it under **Settings → Marketplace** on Home Assistant 2026.11 and newer. On older versions, use **HACS**. Choose **Install** in the Marketplace or **Download** in HACS. Restart Home Assistant, then go to **Settings → Devices & services → Add integration → DHL Packstation** to set up your station.
 
 Enter the station's postal code and number. Leave the station number empty to pick a nearby DHL Packstation or DeinFach locker from the search results. Setup uses the public DHL location finder and requires no DHL account or developer key.
 
