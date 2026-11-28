@@ -80,10 +80,15 @@ class SourceTimestampSensor(PackstationEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Expose weekday utilization even without a live observation."""
+        """Expose station metadata even without a live observation."""
         attrs = super().extra_state_attributes
-        if forecast := self.coordinator.data.weekday_utilization:
+        data = self.coordinator.data
+        if forecast := data.weekday_utilization:
             attrs["dhl_weekday_utilization"] = forecast
+        if data.station_controls is not None:
+            attrs["station_controls"] = data.station_controls
+        if hours := data.station_hours:
+            attrs["station_hours"] = {"kind": hours.kind, "weekdays": hours.weekdays}
         return attrs
 
 

@@ -62,6 +62,62 @@ async def test_weekday_utilization(client, aioclient_mock, station, fields, expe
 
 
 @pytest.mark.parametrize(
+    ("station_type", "model", "expected"),
+    [
+        ("LPS", "", "app"),
+        ("unknown", "KEBA LPS", "app"),
+        ("PS-FUSION", "LPS", "app_and_display"),
+        ("PS-DE", "FS_09", "display"),
+        ("PS-INHOUSE", "", "display"),
+        ("future-hardware", "", None),
+    ],
+)
+async def test_station_controls(
+    client, aioclient_mock, station, station_type, model, expected
+):
+    station["pfOtherinfos"] = [
+        None,
+        {"type": ["unknown"], "content": None},
+        {"type": "packstation_type", "content": station_type},
+        {"type": "packstation_model", "content": model},
+    ]
+    aioclient_mock.get(DETAIL_URL, json=station)
+    data = await client.async_get_station("1-67141189", "67141", "189")
+    assert data.station_controls == expected
+
+
+async def test_station_hours_prefer_access_and_preserve_split_and_overnight_windows(
+    client, aioclient_mock, station
+):
+    def row(day, start, end, kind="ACCESS_TIME"):
+        return {"type": kind, "weekday": day, "timeFrom": start, "timeTo": end}
+
+    station["pfTimeinfos"] = [
+        None,
+        row(1, "14:00", "18:00"),
+        row(1, "09:00", "12:00"),
+        row(1, "09:00", "12:00"),
+        row(7, "00:00", "24:00"),
+        row(5, "22:00", "01:00"),
+        row(2, "08:00", "20:00", "OPENINGHOUR"),
+        row(3, "08:00", "08:00"),
+        row(4, "24:00", "24:30"),
+        row(True, "08:00", "12:00"),
+        row(8, "08:00", "12:00"),
+        row(1, "holiday", "holiday"),
+        row(6, None, None),
+    ]
+    aioclient_mock.get(DETAIL_URL, json=station)
+    data = await client.async_get_station("1-67141189", "67141", "189")
+    assert data.station_hours.kind == "access"
+    assert data.station_hours.weekdays == {
+        "mon": [("09:00", "12:00"), ("14:00", "18:00")],
+        "fri": [("22:00", "01:00")],
+        "sun": [("00:00", "24:00")],
+    }
+
+
+@pytest.mark.parametrize(
     "postal,number",
     [
         ("1234", "1"),

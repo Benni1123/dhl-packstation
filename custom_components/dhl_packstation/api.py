@@ -47,6 +47,7 @@ def normalize_location(postal_code: str, station_number: str) -> tuple[str, str]
 LOCATION_TYPES = ("PACKSTATION", "DEIN_FACH")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 UTILIZATION_FIELDS = {f"packstn_utilization_{day}": day for day in WEEKDAYS}
+TIME_OF_DAY = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
 
 def valid_primary_key(value: object) -> bool:
@@ -89,6 +90,71 @@ def _weekday_utilization(other_info: object) -> dict[str, int]:
     return utilization
 
 
+def _station_controls(location_type: str, other_info: object) -> str | None:
+    """Identify operation modes using the DHL location finder's type codes."""
+    if location_type == "DEIN_FACH":
+        return "app_and_display"
+    fields = {}
+    if isinstance(other_info, list):
+        for item in other_info:
+            if isinstance(item, dict) and item.get("type") in (
+                "packstation_type",
+                "packstation_model",
+            ):
+                value = item.get("content")
+                if isinstance(value, str):
+                    fields[item["type"]] = value
+    station_type = fields.get("packstation_type")
+    if station_type == "PS-FUSION":
+        return "app_and_display"
+    if station_type == "LPS" or "LPS" in fields.get("packstation_model", ""):
+        return "app"
+    if station_type in ("PS-DE", "PS-INHOUSE"):
+        return "display"
+    return None
+
+
+@dataclass(frozen=True)
+class StationHours:
+    """Regular weekly hours in the station's local time."""
+
+    kind: str
+    weekdays: dict[str, list[tuple[str, str]]]
+
+
+def _station_hours(time_info: object) -> StationHours | None:
+    """Prefer access times over business hours and keep split time windows."""
+    if not isinstance(time_info, list):
+        return None
+    rows = [item for item in time_info if isinstance(item, dict)]
+    kind = (
+        "ACCESS_TIME"
+        if any(item.get("type") == "ACCESS_TIME" for item in rows)
+        else "OPENINGHOUR"
+    )
+    weekdays: dict[str, set[tuple[str, str]]] = {}
+    for item in rows:
+        if item.get("type") != kind:
+            continue
+        day, start, end = item.get("weekday"), item.get("timeFrom"), item.get("timeTo")
+        if (
+            type(day) is int
+            and 1 <= day <= len(WEEKDAYS)
+            and isinstance(start, str)
+            and TIME_OF_DAY.fullmatch(start)
+            and isinstance(end, str)
+            and (end == "24:00" or TIME_OF_DAY.fullmatch(end))
+            and start != end
+        ):
+            weekdays.setdefault(WEEKDAYS[day - 1], set()).add((start, end))
+    if not weekdays:
+        return None
+    return StationHours(
+        "access" if kind == "ACCESS_TIME" else "opening",
+        {day: sorted(windows) for day, windows in weekdays.items()},
+    )
+
+
 @dataclass(frozen=True)
 class NearbyStation:
     """Verified identifiers and label for a search result."""
@@ -113,6 +179,8 @@ class PackstationData:
     source_timestamp: datetime | None
     coordinates: tuple[float, float] | None = None
     weekday_utilization: dict[str, int] | None = None
+    station_controls: str | None = None
+    station_hours: StationHours | None = None
 
     @property
     def total(self) -> int | None:
@@ -306,4 +374,6 @@ class PackstationClient:
             source_timestamp=timestamp,
             coordinates=_coordinates(data.get("geoPosition")),
             weekday_utilization=_weekday_utilization(data.get("pfOtherinfos")),
+            station_controls=_station_controls(location_type, data.get("pfOtherinfos")),
+            station_hours=_station_hours(data.get("pfTimeinfos")),
         )

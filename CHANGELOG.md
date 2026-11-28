@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Show display or app operation and regular station access hours on both cards.
+
 ## 0.4.0
 
 - Support DeinFach lockers listed by DHL, including live compartment counts when DHL provides them.

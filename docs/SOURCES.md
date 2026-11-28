@@ -36,6 +36,9 @@ The cards display public station metadata from the integration's authenticated e
 
 ## Package alarm, history and map
 
+- [DHL's public location finder configuration](https://www.dhl.de/int-postfinder/webservice/spa-config) and its linked frontend bundle identify `LPS` (including model names containing `LPS`) as app-only, and `PS-FUSION` and `DEIN_FACH` as supporting an app and screen. Standard `PS-DE` and `PS-INHOUSE` are interpreted as display models from the terminal icon in the same application. Other types are left unknown.
+- [Station detail with scheduled access](https://www.dhl.de/int-postfinder/webservice/rest/v1/locationByPrimaryKeyPF/13-27777606) reports `pfTimeinfos` windows from Monday (1) to Sunday (7). The integration uses `ACCESS_TIME` when present and falls back to `OPENINGHOUR` when no access rows are present. `24:00` marks the end of a day.
+
 - [Actions in integrations](https://contributors.home-assistant.io/core/integrations/actions/): service registration and action descriptions.
 - [Mobile notifications](https://companion.home-assistant.io/docs/notifications/notifications-basic/): existing mobile app notification actions.
 - [Sensors and measurement state class](https://contributors.home-assistant.io/core/entities/sensor/): numeric long-term statistics through Recorder.

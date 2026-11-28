@@ -14,7 +14,7 @@ Each station becomes one device with seven entities:
 | --- | --- |
 | Free S / M / L / XL compartments | The exact nonnegative count returned by DHL, including zero |
 | Total free compartments | The sum when all four counts are available, plus station coordinates and the local weekday trend |
-| DHL data timestamp | The time of DHL's live observation and, when available, DHL's weekday utilization levels as an attribute |
+| DHL data timestamp | The time of DHL's live observation, plus reported weekday utilization, operation type and regular access times as attributes when available |
 | DHL data stale or missing | A diagnostic problem indicator for missing, old, or implausibly future-dated timestamps |
 
 One shared request per station runs every 15 minutes. Counts expire after 60 minutes by default, without waiting for the next HTTP request. Change the accepted age (30–1440 minutes) in the integration's options. This is a local freshness policy, not a DHL guarantee.
@@ -99,6 +99,8 @@ As a Home Assistant administrator:
 Automations can use the same functions through `dhl_packstation.start_alarm` and `dhl_packstation.stop_alarm`.
 
 **Station map** loads on demand and shows the stations selected in the overview that have coordinates. Open directions in **Apple Maps** or **Google Maps** from the map panel or a station's details.
+
+The single-station card and expanded station details show whether the locker has a display or is app-operated, along with the regular access hours in local time. Business opening hours are labelled separately if they are the only hours provided. Days that DHL does not report appear as **Not reported**.
 
 In the overview card editor, use **Display** to toggle the package alarm and station map independently. Both are shown by default. Hiding the alarm from a card leaves an active search running.
 

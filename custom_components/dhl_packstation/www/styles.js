@@ -65,6 +65,12 @@ export const styles = `
   .address { margin:4px 0; color:var(--secondary-text-color,#aaa); font-size:13px; overflow-wrap:anywhere; }
   .station .timestamp { background:none; padding:0; margin-top:4px; font-size:12px; }
   .station .station-summary { margin-top:4px; }
+  .station-profile { display:grid; gap:7px; margin:12px 0 0; padding:10px 0 0; border-top:1px solid var(--divider-color,#888); font-size:13px; }
+  .station-profile > div { display:grid; grid-template-columns:minmax(84px,1fr) minmax(0,2fr); gap:8px; }
+  .station-profile dt { color:var(--secondary-text-color,#666); }
+  .station-profile dd { margin:0; overflow-wrap:anywhere; }
+  .access-hours { list-style:none; margin:0; padding:0; display:grid; gap:3px; }
+  .access-hours li { display:grid; grid-template-columns:minmax(48px,auto) minmax(0,1fr); column-gap:8px; font-variant-numeric:tabular-nums; }
   dialog { color:var(--primary-text-color,#eee); background:var(--ha-card-background,var(--card-background-color,#191919)); border:1px solid var(--divider-color,#555); border-radius:12px; padding:24px; width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto; }
   dialog::backdrop { background:rgba(0,0,0,.55); }
   dialog h2 { font-size:20px; margin:0 0 16px; } dialog p { font-size:15px; line-height:1.6; }

@@ -27,6 +27,15 @@
         hass.states[`sensor.renamed_${number}_${key}`]={state:value,attributes:{...metadata,dhl_packstation_key:key}};
       }
     }
+    const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    Object.assign(hass.states["sensor.renamed_189_source_timestamp"].attributes, {
+      station_controls: "display",
+      station_hours: {kind:"access", weekdays:Object.fromEntries(days.slice(0,6).map(day => [day,[["07:00","21:00"]]]))},
+    });
+    Object.assign(hass.states["sensor.renamed_182_source_timestamp"].attributes, {
+      station_controls: "app",
+      station_hours: {kind:"access", weekdays:Object.fromEntries(days.map(day => [day,[["00:00","24:00"]]]))},
+    });
     const total = hass.states["sensor.renamed_189_free_total"];
     Object.assign(total.attributes, {
       latitude: 49.42, longitude: 8.41,

@@ -294,6 +294,10 @@ async def main():
             assert await single.locator(".week li.missing").count() == 2
             assert await single.locator(".week li.none").count() == 1
             assert await single.locator(".station-summary strong").inner_text() == "29"
+            assert await single.locator(".station-profile dd").all_text_contents() == [
+                "Mit Display",
+                "Mo–Sa07:00–21:00SoKeine Angabe",
+            ]
             await single.locator(".week").screenshot(
                 path=str(artifact_dir / "weekday-trend.png")
             )
@@ -305,6 +309,10 @@ async def main():
             assert await details.get_attribute("aria-expanded") == "false"
             await details.click()
             assert await details.get_attribute("aria-expanded") == "true"
+            assert "Mo–Sa" in await station_row.locator(".station-profile").inner_text()
+            await station_row.locator(".station-detail").screenshot(
+                path=str(artifact_dir / "station-access.png")
+            )
             for service, host in [
                 ("Apple Karten", "maps.apple.com"),
                 ("Google Maps", "www.google.com"),
@@ -317,6 +325,14 @@ async def main():
                 assert route.hostname == host
                 assert parse_qs(route.query)["destination"] == ["49.42,8.41"]
             await details.click()
+
+            app_row = multi.get_by_role("region", name="Packstation 182", exact=True)
+            await app_row.locator(".station-toggle").click()
+            assert await app_row.locator(".station-profile dd").all_text_contents() == [
+                "Ohne Display · per App",
+                "Rund um die Uhr",
+            ]
+            await app_row.locator(".station-toggle").click()
 
             tools = multi.locator("dhl-packstation-tools")
             alarm_button = tools.locator('[data-panel="alarm"]')

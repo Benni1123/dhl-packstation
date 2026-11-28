@@ -7,6 +7,8 @@ export const COPY = {
     total: "Frei gesamt", week: "Wochentrend", weekInfo: "Eigene Messungen: typischer Tageswert aus bis zu 8 Wochen. Mindestens zwei beobachtete Tage je Wochentag.",
     forecast: "DHL-Auslastung nach Wochentag", forecastInfo: "1 niedrig · 2 mittel · 3 hoch",
     forecastLevels: ["Keine Angabe", "Niedrige Auslastung", "Mittlere Auslastung", "Hohe Auslastung"],
+    operation: "Bedienung", controls: { display: "Mit Display", app: "Ohne Display · per App", app_and_display: "Mit Display und App" },
+    accessHours: "Zugangszeiten", openingHours: "Öffnungszeiten", unknownHours: "Keine Angabe", aroundClock: "Rund um die Uhr", nextDay: "Folgetag",
     missing: "Noch zu wenig Daten", few: "Wenige frei", many: "Viele frei", none: "Keine frei",
     alarm: "Paketalarm", map: "Standortkarte", select: "Stationen", notify: "Benachrichtigung",
     tools: "Kartenfunktionen", mapLoading: "Karte wird geladen …", mapError: "Karte konnte nicht geladen werden.",
@@ -23,6 +25,8 @@ export const COPY = {
     total: "Total free", week: "Weekday trend", weekInfo: "Local observations: typical daily value over up to 8 weeks. At least two observed days per weekday.",
     forecast: "DHL utilization by weekday", forecastInfo: "1 low · 2 medium · 3 high",
     forecastLevels: ["No estimate", "Low utilization", "Medium utilization", "High utilization"],
+    operation: "Operation", controls: { display: "With display", app: "App only · no display", app_and_display: "With display and app" },
+    accessHours: "Access hours", openingHours: "Opening hours", unknownHours: "Not reported", aroundClock: "Open 24/7", nextDay: "next day",
     missing: "Not enough data yet", few: "Few free", many: "Many free", none: "None free",
     alarm: "Package alarm", map: "Station map", select: "Stations", notify: "Notification",
     tools: "Card actions", mapLoading: "Loading map …", mapError: "The map could not be loaded.",
@@ -37,11 +41,42 @@ export const COPY = {
   },
 };
 
+function stationProfile(attributes, dayLabel, labels) {
+  const controls = attributes?.station_controls;
+  const hours = attributes?.station_hours;
+  const schedule = WEEKDAYS.map(day => {
+    const windows = hours?.weekdays?.[day];
+    if (!Array.isArray(windows)) return [];
+    return windows.filter(window => Array.isArray(window) && window.length === 2
+      && window.every(time => typeof time === "string" && /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)));
+  });
+  let times = esc(labels.unknownHours);
+  if (schedule.every(windows => windows.length === 1 && windows[0][0] === "00:00" && windows[0][1] === "24:00")) {
+    times = esc(labels.aroundClock);
+  } else if (schedule.some(windows => windows.length)) {
+    const groups = [];
+    schedule.forEach((windows, index) => {
+      const label = windows.map(([start, end]) =>
+        `${start}–${end}${end < start ? ` (${labels.nextDay})` : ""}`).join(", ") || labels.unknownHours;
+      const last = groups.at(-1);
+      if (last?.label === label) last.end = index;
+      else groups.push({ start: index, end: index, label });
+    });
+    times = `<ul class="access-hours">${groups.map(({ start, end, label }) => {
+      const days = start === end ? dayLabel(start) : `${dayLabel(start)}–${dayLabel(end)}`;
+      return `<li><span>${esc(days)}</span><span>${esc(label)}</span></li>`;
+    }).join("")}</ul>`;
+  }
+  return `<dl class="station-profile"><div><dt>${esc(labels.operation)}</dt><dd>${esc(Object.hasOwn(labels.controls, controls) ? labels.controls[controls] : labels.unknownHours)}</dd></div>
+    <div><dt>${esc(hours?.kind === "opening" ? labels.openingHours : labels.accessHours)}</dt><dd>${times}</dd></div></dl>`;
+}
+
 export function stationSummary(station, hass, showLocalTrend) {
   const sensor = station.entities.free_total;
   const labels = COPY[language(hass)];
   const week = sensor?.attributes?.week;
-  const forecast = station.entities.source_timestamp?.attributes?.dhl_weekday_utilization;
+  const source = station.entities.source_timestamp?.attributes;
+  const forecast = source?.dhl_weekday_utilization;
   const total = status(station) === "fresh" && /^\d+$/.test(sensor?.state) ? sensor.state : "–";
   const days = new Intl.DateTimeFormat(language(hass), { weekday: "short", timeZone: "UTC" });
   const dayLabel = index => days.format(new Date(Date.UTC(2026, 0, 5 + index)));
@@ -64,7 +99,7 @@ export function stationSummary(station, hass, showLocalTrend) {
     }).join("");
     weekly = `<section class="week"><h2>${esc(labels.week)}</h2><ul>${cells}</ul><p>${esc(labels.weekInfo)}</p></section>`;
   }
-  return `${sensor ? `<div class="station-summary"><span>${esc(labels.total)} <strong>${esc(total)}</strong></span>${directions(station, hass)}</div>` : ""}${weekly}`;
+  return `${sensor ? `<div class="station-summary"><span>${esc(labels.total)} <strong>${esc(total)}</strong></span>${directions(station, hass)}</div>` : ""}${stationProfile(source, dayLabel, labels)}${weekly}`;
 }
 
 export function coordinates(station) {
