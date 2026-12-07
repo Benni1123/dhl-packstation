@@ -64,6 +64,8 @@ Edit a dashboard → Add card, then choose:
 
 Use the visual card editor to select a station or restrict the overview to selected stations. In the overview editor, use the up and down buttons to reorder selected stations. The card follows the order of the `stations` list, including existing lists. Without a selection, the overview shows all configured stations in the default order (postal code, then station number). Above five compartments, the default is “many free”, as on DHL's page. Turn on exact counts in the editor if preferred. Renaming an entity or changing the system language does not break the station-to-sensor mapping. Clicking a compartment opens the corresponding HA more-info dialog.
 
+Enter custom display names under **Select stations** in the overview card editor. The names apply only to that card. Leave a field blank to use the DHL location name or city. In YAML, `station_names` maps station identifiers to custom names.
+
 The cards use HA theme colors in light and dark mode. Unknown/stale/unreachable values have distinct neutral states and never appear as zero. Yellow shape heights illustrate compartment **size**, not occupancy.
 
 The following previews use test fixture data, not live availability:

@@ -199,9 +199,27 @@ async def main():
             await editor.locator('input[name="stations"]').first.check()
             assert len(await page.evaluate("window.edited.stations")) == 1
             await editor.locator('input[name="stations"][value="1-67141189"]').check()
+            name_field = editor.get_by_role(
+                "textbox", name="Anzeigename: Packstation 189", exact=False
+            )
+            assert await name_field.get_attribute("placeholder") == "ALDI-Markt"
+            await name_field.fill("  Markt <West>  ")
+            assert await page.evaluate("window.edited.station_names") == {
+                "1-67141189": "Markt <West>"
+            }
+            assert await multi.locator(".station-name").all_text_contents() == [
+                "182 · Lidl Markt",
+                "189 · Markt <West>",
+            ]
             up = editor.get_by_role(
                 "button", name="Nach oben verschieben: Packstation 189", exact=False
             )
+            assert await up.evaluate("""button => {
+                const box = button.getBoundingClientRect();
+                const icon = button.querySelector('svg').getBoundingClientRect();
+                return Math.abs(box.left + box.right - icon.left - icon.right) < 1
+                    && Math.abs(box.top + box.bottom - icon.top - icon.bottom) < 1;
+            }""")
             await up.focus()
             await page.keyboard.press("Enter")
             assert await page.evaluate("window.edited.stations") == [
@@ -210,7 +228,7 @@ async def main():
             ]
             assert await multi.locator(".station").evaluate_all(
                 "items => items.map(item => item.getAttribute('aria-label'))"
-            ) == ["Packstation 189", "Packstation 182"]
+            ) == ["Packstation 189 · Markt <West>", "Packstation 182"]
             assert await up.evaluate("el => el === el.getRootNode().activeElement")
             assert await up.is_disabled()
             await page.keyboard.press("Enter")
@@ -265,6 +283,15 @@ async def main():
                 }"""
             )
             await page.evaluate("editor.hass=makeHass(); multi.hass=makeHass()")
+            assert await name_field.input_value() == "Markt <West>"
+            assert await multi.locator(".station-name").first.inner_text() == (
+                "189 · Markt <West>"
+            )
+            await name_field.fill("")
+            assert await page.evaluate("!Object.hasOwn(window.edited, 'station_names')")
+            assert await multi.locator(".station-name").first.inner_text() == (
+                "189 · ALDI-Markt"
+            )
             assert await multi.locator(".station").evaluate_all(
                 "items => items.map(item => item.getAttribute('aria-label'))"
             ) == ["Packstation 189", "Packstation 182", "Packstation 101"]
@@ -277,7 +304,7 @@ async def main():
                 "items => items.map(item => item.getAttribute('aria-label'))"
             ) == ["Packstation 182", "Packstation 101", "Packstation 189"]
             checks.append(
-                "visual editor order, keyboard focus, reload, missing station recovery and reset"
+                "visual editor names and order, keyboard focus, reload, missing station recovery and reset"
             )
             await page.evaluate(
                 """() => {
@@ -307,9 +334,16 @@ async def main():
                 "region", name="Packstation 189", exact=True
             )
             details = station_row.locator(".station-toggle")
+            chevron_centered = """button => {
+                const row = button.parentElement.getBoundingClientRect();
+                const icon = button.querySelector('svg').getBoundingClientRect();
+                return Math.abs(row.top + row.bottom - icon.top - icon.bottom) < 1;
+            }"""
+            assert await details.evaluate(chevron_centered)
             assert await details.get_attribute("aria-expanded") == "false"
             await details.click()
             assert await details.get_attribute("aria-expanded") == "true"
+            assert await details.evaluate(chevron_centered)
             assert "Mo–Sa" in await station_row.locator(".station-profile").inner_text()
             await station_row.locator(".station-detail").screenshot(
                 path=str(artifact_dir / "station-access.png")

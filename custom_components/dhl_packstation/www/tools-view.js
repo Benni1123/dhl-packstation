@@ -60,7 +60,7 @@ export function toolButton(id, label, icon, status) {
 
 export function alarmPanel(labels, { state, requested, match, compartments, stations, selected, draft, notifications }) {
   return `<section id="alarm" class="panel alarm" aria-label="${esc(labels.alarm)}" hidden><form>
-    ${state ? `<p class="alarm-status"><strong>${esc(labels[state])}</strong><span>${esc(requested)}${match ? ` · Packstation ${esc(match.meta.station_number)}` : ""}</span>${compartments && compartments !== requested ? `<span>${esc(labels.compartmentMatch(compartments))}</span>` : ""}</p>` : `
+    ${state ? `<p class="alarm-status"><strong>${esc(labels[state])}</strong><span>${esc(requested)}${match ? ` · ${esc(match.customName || `Packstation ${match.meta.station_number}`)}` : ""}</span>${compartments && compartments !== requested ? `<span>${esc(labels.compartmentMatch(compartments))}</span>` : ""}</p>` : `
     <fieldset><legend>${esc(labels.sizes)}</legend><div class="pack-counts">
       ${SIZES.map(size => `<label>${size.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="99" step="1" name="${size}" value="${esc(draft?.get(size) ?? 0)}"></label>`).join("")}
     </div></fieldset>
@@ -69,7 +69,7 @@ export function alarmPanel(labels, { state, requested, match, compartments, stat
       <label class="station-choice"><input type="checkbox" name="require_access" ${draft?.has("require_access") ? "checked" : ""}><span class="station-caption">${esc(labels.requireAccess)}</span></label>
     </div>
     <fieldset><legend>${esc(labels.select)}</legend><ul class="station-list">
-      ${stations.map(([id, number, city]) => `<li><label class="station-choice"><input type="checkbox" name="station" value="${esc(id)}" ${(!selected || selected.has(id)) ? "checked" : ""}><span class="station-caption">Packstation ${esc(number)} · ${esc(city)}<small class="station-fit"></small></span></label></li>`).join("")}
+      ${stations.map(([id, number, location]) => `<li><label class="station-choice"><input type="checkbox" name="station" value="${esc(id)}" ${(!selected || selected.has(id)) ? "checked" : ""}><span class="station-caption">Packstation ${esc(number)} · ${esc(location)}<small class="station-fit"></small></span></label></li>`).join("")}
     </ul></fieldset>
     <div class="notify"><label class="field-title" for="alarm-notifier">${esc(labels.notify)}</label><div class="select-wrap"><select id="alarm-notifier" name="notifier" aria-describedby="notify-hint">
       <option value="none">${esc(labels.inbox)}</option>
@@ -83,7 +83,7 @@ export function alarmPanel(labels, { state, requested, match, compartments, stat
 export function mapPanel(labels, stations, hass) {
   return `<section id="map" class="panel map" aria-label="${esc(labels.map)}" hidden>
     ${stations.length ? `<div class="map-content"></div><p class="map-feedback" role="status" hidden></p><ul class="routes">
-      ${stations.map(item => `<li><strong>Packstation ${esc(item.meta.station_number)} · ${esc(item.meta.location_name || item.meta.city || item.meta.postal_code)}</strong>${directions(item, hass)}</li>`).join("")}
+      ${stations.map(item => `<li><strong>Packstation ${esc(item.meta.station_number)} · ${esc(item.customName || item.meta.location_name || item.meta.city || item.meta.postal_code)}</strong>${directions(item, hass)}</li>`).join("")}
     </ul>` : `<p class="map-feedback">${esc(labels.coordinates)}</p>`}
   </section>`;
 }

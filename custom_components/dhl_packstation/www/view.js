@@ -44,6 +44,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
       ${items.map((station, index) => {
         const state = status(station), meta = station.meta;
         const name = `${labels.station} ${meta.station_number}`;
+        const accessibleName = station.customName ? `${name} · ${station.customName}` : name;
         const open = expanded.has(station.id);
         const total = station.entities.free_total?.state;
         const label = state === "fresh" && /^\d+$/.test(total ?? "") ? `${total} ${labels.unit}` : labels[state];
@@ -51,12 +52,12 @@ export function overviewView(items, config, hass, expanded = new Set()) {
           const value = availableCount(station, size);
           const entity = station.entities[`free_${size}`]?.entityId;
           const displayed = value === null ? "–" : value > 5 && !config.show_exact ? "6+" : value;
-          return `<button class="metric ${value > 0 ? "available" : value === null ? "unknown" : "empty"}" data-action="more-info" data-entity="${esc(entity)}" aria-label="${esc(`${displayed} · ${size.toUpperCase()}, ${name}, ${countLabel(value, true, labels)}`)}" ${entity ? "" : "disabled"}>${displayed}</button>`;
+          return `<button class="metric ${value > 0 ? "available" : value === null ? "unknown" : "empty"}" data-action="more-info" data-entity="${esc(entity)}" aria-label="${esc(`${displayed} · ${size.toUpperCase()}, ${accessibleName}, ${countLabel(value, true, labels)}`)}" ${entity ? "" : "disabled"}>${displayed}</button>`;
         }).join("");
-        return `<section class="station" aria-label="${esc(name)}">
+        return `<section class="station" aria-label="${esc(accessibleName)}">
           <div class="compare-row"><button type="button" class="station-toggle" data-action="station-details" data-entity="${esc(station.id)}" aria-expanded="${open}" aria-controls="station-${index}">
-            <span class="station-name">${esc([meta.station_number, meta.location_name || meta.city || labels.station].join(" · "))}</span>
-            <span class="compare-label ${state}" data-default="${esc(label)}" data-state="${state}">${esc(label)}</span>
+            <span class="station-name">${esc(`${meta.station_number} · ${station.customName || meta.location_name || meta.city || labels.station}`)}</span>
+            <span class="compare-label ${state}" data-default="${esc(label)}" data-state="${state}">${esc(label)}</span>${chevron}
           </button>${counts}</div>
           <div class="station-detail" id="station-${index}" ${open ? "" : "hidden"}>
             <p class="trip-assignment" hidden></p>

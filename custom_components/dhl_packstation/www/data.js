@@ -15,6 +15,7 @@ const translations = {
     station: "Packstation", title: "Titel", all: "Ohne Auswahl werden alle eingerichteten Stationen angezeigt.", exact: "Genaue Fachzahlen anzeigen", selection: "Stationen auswählen",
     moveUp: "Nach oben verschieben", moveDown: "Nach unten verschieben", stationUnavailable: "Station nicht verfügbar",
     orderHint: "Mit den Pfeilen legst du die Reihenfolge der ausgewählten Stationen fest.",
+    displayName: "Anzeigename", nameHint: "Trage einen eigenen Anzeigenamen ein oder lass das Feld für den Standardnamen leer.",
     cardOptions: "Anzeige", showAlarm: "Paketalarm anzeigen", showMap: "Standortkarte anzeigen",
   },
   en: {
@@ -31,6 +32,7 @@ const translations = {
     station: "Packstation", title: "Title", all: "Leave the selection empty to show all configured stations.", exact: "Show exact compartment counts", selection: "Select stations",
     moveUp: "Move up", moveDown: "Move down", stationUnavailable: "Station unavailable",
     orderHint: "Use the arrows to set the order of the selected stations.",
+    displayName: "Display name", nameHint: "Enter a custom display name or leave the field blank to use the default.",
     cardOptions: "Display", showAlarm: "Show package alarm", showMap: "Show station map",
   },
 };
@@ -53,13 +55,16 @@ export function count(state) {
   return Number.isSafeInteger(value) ? value : null;
 }
 
-export function stations(hass) {
+export function stations(hass, names = {}) {
   const groups = new Map();
   for (const [entityId, state] of Object.entries(hass?.states || {})) {
     const attr = state.attributes || {};
     if (!attr.dhl_packstation_id || !attr.dhl_packstation_key) continue;
     const id = attr.dhl_packstation_id;
-    if (!groups.has(id)) groups.set(id, { id, entities: {}, meta: attr });
+    if (!groups.has(id)) {
+      const customName = Object.hasOwn(names, id) ? names[id].trim() : "";
+      groups.set(id, { id, entities: {}, meta: attr, customName });
+    }
     groups.get(id).entities[attr.dhl_packstation_key] = { ...state, entityId };
   }
   return [...groups.values()].sort((a, b) =>
@@ -108,5 +113,12 @@ export function validateConfig(config, overview) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") throw new Error(`${key} must be true or false`);
   }
   if (overview && config.stations !== undefined && (!Array.isArray(config.stations) || config.stations.some((id) => typeof id !== "string" || !id.trim()))) throw new Error("stations must be a list of station identifiers");
+  if (overview && config.station_names !== undefined) {
+    const names = config.station_names;
+    if (!names || typeof names !== "object" || Array.isArray(names) ||
+        Object.entries(names).some(([id, name]) => !id.trim() || typeof name !== "string")) {
+      throw new Error("station_names must map station identifiers to text");
+    }
+  }
   return { ...config };
 }

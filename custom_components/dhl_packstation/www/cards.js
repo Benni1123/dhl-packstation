@@ -62,7 +62,7 @@ class PackstationCard extends HTMLElement {
 
   _render() {
     if (!this._config) return;
-    const labels = text(this._hass), all = stations(this._hass);
+    const labels = text(this._hass), all = stations(this._hass, this.overview ? this._config.station_names : undefined);
     this._items = this.overview
       ? (this._config.stations?.length ? selectedStations(all, this._config.stations) : all)
       : all.filter((item) => item.id === (this._config.station || all[0]?.id));

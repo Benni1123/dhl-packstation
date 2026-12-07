@@ -57,11 +57,15 @@ type: custom:dhl-packstation-overview-card
 stations:
   - "1-67141189"
   - "1-33104182"
+station_names:
+  "1-67141189": "Beim Supermarkt"
 show_station_map: false
 show_package_alarm: true
 ```
 
 Für die Einzelkarte nutzt du `type: custom:dhl-packstation-card` und `station` mit einer Stationskennung. Die Kennung findest du im Entitätsattribut `dhl_packstation_id`.
+
+Im Editor der Mehrstationskarte kannst du unter **Stationen auswählen** eigene Anzeigenamen eintragen. Sie gelten nur für diese Karte. Leere Felder verwenden weiterhin den DHL-Standortnamen oder den Ort.
 
 ## Paketalarm und Stationsvergleich
 
