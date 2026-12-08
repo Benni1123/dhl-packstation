@@ -7,7 +7,13 @@
         "description": "Enter the postal code and number of your DHL Packstation, Poststation, or DeinFach locker listed in the DHL location finder. No DHL account is required. Free compartment data may not be available at every station. Leave the number blank to find nearby lockers.",
         "data": {
           "postal_code": "Postal code",
-          "station_number": "Station number"
+          "station_number": "Station number",
+          "station_type": "Station type for nearby search",
+          "display_only": "Only stations with a display"
+        },
+        "data_description": {
+          "station_type": "Leave the station number blank to search for the selected type.",
+          "display_only": "Only show nearby stations with a reported display."
         }
       },
       "nearby": {
@@ -21,7 +27,8 @@
       "invalid_location": "Enter a five-digit postal code and a station number with one to four digits.",
       "station_not_found": "DHL did not return this exact station. Check the postal code of the station and its number.",
       "invalid_response": "DHL returned unexpected data. Try again later.",
-      "cannot_connect": "DHL could not be reached or is limiting requests. Try again later."
+      "cannot_connect": "DHL could not be reached or is limiting requests. Try again later.",
+      "no_nearby_results": "DHL found no matching stations for this postal code and filters."
     },
     "abort": {
       "already_configured": "This station is already configured.",
@@ -107,6 +114,10 @@
         "notifier": {
           "name": "Notification channel",
           "description": "Mobile app action name without notify. Leave blank for a Home Assistant notification."
+        },
+        "expires": {
+          "name": "End search",
+          "description": "Leave blank for no deadline. Use 1h, 4h, today (end of day), or a time today in Germany (HH:MM)."
         }
       }
     },

@@ -40,4 +40,7 @@ start_alarm:
       default: false
       selector:
         boolean:
+    expires:
+      selector:
+        text:
 stop_alarm:

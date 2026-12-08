@@ -1,6 +1,6 @@
 import { escapeHTML as esc, language, stationName, status, SIZES, availableCount } from "./data.js";
 
-import { WEEKDAYS, fitCompartments, scheduledAccess, weeklyWindows } from "./trip.js";
+import { WEEKDAYS, fitCompartments, nextCollection, scheduledAccess, validCollectionTime, weeklyWindows } from "./trip.js";
 
 export const COPY = {
   de: {
@@ -10,6 +10,12 @@ export const COPY = {
     operation: "Bedienung", controls: { display: "Mit Display", app: "Ohne Display · per App", app_and_display: "Mit Display und App" },
     accessHours: "Zugangszeiten", openingHours: "Öffnungszeiten", unknownHours: "Keine Angabe", aroundClock: "Rund um die Uhr", nextDay: "Folgetag",
     collectionTimes: "Briefkastenleerung",
+    shortAge: age => `DHL-Daten ${age} Min. alt`, noFresh: "Keine aktuellen DHL-Daten",
+    shortAlways: "Rund um die Uhr zugänglich", shortUntil: time => `Regulär bis ${time} offen`,
+    shortFrom: time => `Regulär wieder offen ab ${time}`, shortClosed: "Laut Plan geschlossen",
+    collectionNext: time => `Nächste reguläre Leerung ${time}`, today: "heute", tomorrow: "morgen",
+    favorites: "Favoriten", favorite: "Favorit",
+    alternatives: count => count === 1 ? "1 passende Alternative" : `${count} passende Alternativen`,
     allowLarger: "Größere Fächer erlauben", requireAccess: "Nur während der Zugangszeit melden",
     scheduledAlways: "Zugang rund um die Uhr", scheduledUnknown: "Zugang unbekannt",
     scheduledClosed: "Derzeit kein Zugang",
@@ -21,6 +27,13 @@ export const COPY = {
     alarm: "Paketalarm", map: "Standortkarte", select: "Stationen", notify: "Benachrichtigung",
     tools: "Kartenfunktionen", mapLoading: "Karte wird geladen …", mapError: "Karte konnte nicht geladen werden.",
     searchRunning: "Suche läuft", searchMatched: "Treffer",
+    expired: "Suchzeit abgelaufen", expires: "Suche endet", noDeadline: "Ohne Ablaufzeit",
+    oneHour: "In 1 Stunde", fourHours: "In 4 Stunden", endToday: "Heute am Tagesende",
+    customTime: "Heute zu einer Uhrzeit", timeInGermany: "Uhrzeit in Deutschland",
+    templateSelect: "Vorlagen", newTemplate: "Neue Vorlage", templateName: "Vorlagenname",
+    saveTemplate: "Vorlage speichern", deleteTemplate: "Vorlage löschen", adjustTemplate: "Suche anpassen",
+    templateMissing: "Prüfe die gespeicherten Stationen und das Benachrichtigungsziel.",
+    templateError: "Vorlagen konnten nicht geladen oder gespeichert werden.",
     inbox: "HA-Glocke (ohne Push)", notifyHint: "Wähle ein Gerät für eine Push-Nachricht.", apple: "Apple Karten",
     fits: "Passt", noData: "Daten fehlen", shortage: "Fehlt", stationCol: "Station", comparison: "Freie Fächer im Vergleich",
     matches: (count, total) => `${count} von ${total} Stationen passen`, start: "Suche starten", stop: "Suche stoppen", reset: "Neue Suche",
@@ -36,6 +49,12 @@ export const COPY = {
     operation: "Operation", controls: { display: "With display", app: "App only · no display", app_and_display: "With display and app" },
     accessHours: "Access hours", openingHours: "Opening hours", unknownHours: "Not reported", aroundClock: "Open 24/7", nextDay: "next day",
     collectionTimes: "Mailbox collection",
+    shortAge: age => `DHL data ${age} min old`, noFresh: "No current DHL data",
+    shortAlways: "Accessible 24/7", shortUntil: time => `Scheduled open until ${time}`,
+    shortFrom: time => `Scheduled to reopen ${time}`, shortClosed: "Closed according to schedule",
+    collectionNext: time => `Next scheduled collection ${time}`, today: "today", tomorrow: "tomorrow",
+    favorites: "Favorites", favorite: "Favorite",
+    alternatives: count => count === 1 ? "1 matching alternative" : `${count} matching alternatives`,
     allowLarger: "Allow larger compartments", requireAccess: "Notify only during access hours",
     scheduledAlways: "Access 24/7", scheduledUnknown: "Access unknown",
     scheduledClosed: "Currently closed",
@@ -47,6 +66,13 @@ export const COPY = {
     alarm: "Package alarm", map: "Station map", select: "Stations", notify: "Notification",
     tools: "Card actions", mapLoading: "Loading map …", mapError: "The map could not be loaded.",
     searchRunning: "Searching", searchMatched: "Match found",
+    expired: "Search expired", expires: "Search ends", noDeadline: "No deadline",
+    oneHour: "In 1 hour", fourHours: "In 4 hours", endToday: "At the end of today",
+    customTime: "At a time today", timeInGermany: "Time in Germany",
+    templateSelect: "Templates", newTemplate: "New template", templateName: "Template name",
+    saveTemplate: "Save template", deleteTemplate: "Delete template", adjustTemplate: "Adjust search",
+    templateMissing: "Check the saved stations and notification target.",
+    templateError: "Could not load or save templates.",
     inbox: "HA inbox (no push)", notifyHint: "Choose a device to receive a push notification.", apple: "Apple Maps",
     fits: "Fits", noData: "Data missing", shortage: "Missing", stationCol: "Station", comparison: "Compare free compartments",
     matches: (count, total) => `${count} of ${total} stations fit`, start: "Start search", stop: "Stop search", reset: "New search",
@@ -85,8 +111,7 @@ function stationProfile(attributes, dayLabel, labels) {
   }
   const collection = weeklyRows(WEEKDAYS.map(day => {
     const times = attributes?.collection_times?.[day];
-    return Array.isArray(times) ? times.filter(time => typeof time === "string" &&
-      /^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/.test(time)).join(", ") : "";
+    return Array.isArray(times) ? times.filter(validCollectionTime).join(", ") : "";
   }), dayLabel);
   return `<dl class="station-profile"><div><dt>${esc(labels.operation)}</dt><dd>${esc(Object.hasOwn(labels.controls, controls) ? labels.controls[controls] : labels.unknownHours)}</dd></div>
     <div><dt>${esc(hours?.kind === "opening" ? labels.openingHours : labels.accessHours)}</dt><dd>${times}</dd></div>
@@ -162,4 +187,31 @@ export function stationAccess(station, hass, now) {
     .format(new Date(Date.UTC(2026, 0, 5 + access.weekday)));
   const time = access.offset ? `${day} ${access.time}` : access.time;
   return { ...access, label: access.state === "open" ? copy.scheduledUntil(time) : copy.scheduledFrom(time) };
+}
+
+export function quickStatus(station, hass, now) {
+  const lang = language(hass), copy = COPY[lang];
+  const quality = status(station);
+  const updated = Date.parse(station.entities.source_timestamp?.state);
+  const age = Math.max(0, Math.floor((now.getTime() - updated) / 60_000));
+  if (quality !== "fresh" && quality !== "partial") return { label: copy.noFresh, tone: "caution" };
+  if (age >= 30) return { label: copy.shortAge(age) };
+
+  const attrs = station.entities.source_timestamp?.attributes;
+  const collection = nextCollection(attrs?.collection_times, now);
+  const access = scheduledAccess(attrs?.station_hours, now);
+  const describeTime = ({ offset, weekday, time }) => {
+    const day = offset === 0 ? copy.today : offset === 1 ? copy.tomorrow
+      : new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" })
+        .format(new Date(Date.UTC(2026, 0, 5 + weekday)));
+    return `${day} ${time}`;
+  };
+  if (access.state === "closed") return {
+    label: access.time ? copy.shortFrom(describeTime(access)) : copy.shortClosed,
+    tone: "caution",
+  };
+  if (collection) return { label: copy.collectionNext(describeTime(collection)), tone: "positive" };
+  if (access.state === "always") return { label: copy.shortAlways, tone: "positive" };
+  if (access.state === "open") return { label: copy.shortUntil(describeTime(access)), tone: "positive" };
+  return { label: Number.isFinite(age) ? copy.shortAge(age) : copy.noFresh };
 }

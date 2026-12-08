@@ -163,8 +163,9 @@ async def test_nearby_excludes_configured_stations(
         assert result["reason"] == "all_nearby_configured"
 
 
+@pytest.mark.parametrize("station_type", ["all", "POSTSTATION"])
 async def test_poststation_discovery_and_exact_lookup_share_entry(
-    hass, aioclient_mock, station
+    hass, aioclient_mock, station, station_type
 ):
     detail = {
         **station,
@@ -183,8 +184,9 @@ async def test_poststation_discovery_and_exact_lookup_share_entry(
         "primaryKeyPF": "12-123",
         "pfOtherinfos": [{"type": "packstationPrimaryKefPf", "content": "1-1234542"}],
     }
+    search_type = NEARBY_LOCATION_TYPES if station_type == "all" else station_type
     aioclient_mock.get(
-        f"{API_BASE}/nearbySearch?address=12345&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
+        f"{API_BASE}/nearbySearch?address=12345&maxResults=20&locationType={search_type}",
         json={
             "pfLocations": [
                 {
@@ -195,6 +197,18 @@ async def test_poststation_discovery_and_exact_lookup_share_entry(
                 },
                 nearby,
                 {**detail, "pfOtherinfos": []},
+                *(
+                    [
+                        {
+                            **detail,
+                            "primaryKeyPF": "1-1234543",
+                            "primaryKeyZipRegion": "43",
+                            "pfOtherinfos": [],
+                        }
+                    ]
+                    if station_type == "POSTSTATION"
+                    else []
+                ),
             ]
         },
     )
@@ -206,13 +220,13 @@ async def test_poststation_discovery_and_exact_lookup_share_entry(
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": config_entries.SOURCE_USER},
-        data={"postal_code": "12345"},
+        data={"postal_code": "12345", "station_type": station_type},
     )
     selector = next(iter(result["data_schema"].schema.values()))
     assert selector.config["options"] == [
         {
             "value": "1-1234542",
-            "label": "Poststation 42 · Beispielstraße 1 12345 Musterstadt",
+            "label": "Poststation 42 · Beispielstraße 1 12345 Musterstadt · With display",
         }
     ]
     with patch(
@@ -240,7 +254,7 @@ async def test_poststation_discovery_and_exact_lookup_share_entry(
 
 @pytest.mark.parametrize(
     ("payload", "error"),
-    [({}, "invalid_response"), ({"pfLocations": []}, "station_not_found")],
+    [({}, "invalid_response"), ({"pfLocations": []}, "no_nearby_results")],
 )
 async def test_nearby_errors(hass, aioclient_mock, payload, error):
     aioclient_mock.get(
@@ -284,3 +298,37 @@ async def test_nearby_detail_errors(
     )
     assert result["step_id"] == "nearby"
     assert result["errors"] == {"base": error}
+
+
+async def test_display_filter_excludes_app_and_unknown(hass, aioclient_mock, station):
+    """Offer display and hybrid devices and omit unknown capabilities."""
+    hass.config.language = "de"
+    candidates = [
+        {
+            **station,
+            "primaryKeyPF": f"1-67141{number}",
+            "primaryKeyZipRegion": number,
+            "pfOtherinfos": [{"type": "packstation_type", "content": kind}],
+        }
+        for number, kind in [
+            ("181", "LPS"),
+            ("182", "PS-INHOUSE"),
+            ("183", "PS-FUSION"),
+            ("184", "unknown"),
+        ]
+    ]
+    aioclient_mock.get(
+        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
+        json={"pfLocations": candidates},
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+        data={"postal_code": "67141", "display_only": True},
+    )
+    assert result["step_id"] == "nearby"
+    selector = next(iter(result["data_schema"].schema.values()))
+    options = selector.config["options"]
+    assert [option["value"] for option in options] == ["1-67141182", "1-67141183"]
+    assert options[0]["label"].endswith("Mit Display")
+    assert options[1]["label"].endswith("Mit Display und App")

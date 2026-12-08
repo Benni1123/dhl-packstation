@@ -47,7 +47,8 @@ def normalize_location(postal_code: str, station_number: str) -> tuple[str, str]
 
 LOCATION_TYPES = ("PACKSTATION", "DEIN_FACH")
 POSTSTATION = "POSTSTATION"
-NEARBY_LOCATION_TYPES = ",".join((*LOCATION_TYPES, POSTSTATION))
+STATION_TYPES = (*LOCATION_TYPES, POSTSTATION)
+NEARBY_LOCATION_TYPES = ",".join(STATION_TYPES)
 COLLECTION_REQUEST_TIMEOUT = 3
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 UTILIZATION_FIELDS = {f"packstn_utilization_{day}": day for day in WEEKDAYS}
@@ -189,6 +190,7 @@ class NearbyStation:
     postal_code: str
     station_number: str
     label: str
+    controls: str | None = None
 
 
 @dataclass(frozen=True)
@@ -316,14 +318,18 @@ class PackstationClient:
         self._collection_cache[cache_key] = (monotonic() + 86400, times)
         return times
 
-    async def async_nearby(self, postal_code: str) -> dict[str, NearbyStation]:
-        """Find up to 20 nearby DHL and DeinFach lockers by postal code."""
+    async def async_nearby(
+        self, postal_code: str, station_type: str | None = None
+    ) -> dict[str, NearbyStation]:
+        """Find nearby lockers by postal code and optional station type."""
         postal_code, _ = normalize_location(postal_code, "1")
+        if station_type is not None and station_type not in STATION_TYPES:
+            raise ValueError("Invalid station type")
         result = await self._get(
             "nearbySearch",
             address=postal_code,
             maxResults=20,
-            locationType=NEARBY_LOCATION_TYPES,
+            locationType=station_type or NEARBY_LOCATION_TYPES,
         )
         locations = result.get("pfLocations")
         if not isinstance(locations, list):
@@ -365,6 +371,8 @@ class PackstationClient:
                 and fields.get("packstation_type") == POSTSTATION
             ):
                 location_type = POSTSTATION
+            if station_type is not None and location_type != station_type:
+                continue
             name = {
                 "PACKSTATION": "Packstation",
                 "DEIN_FACH": "DeinFach",
@@ -384,7 +392,10 @@ class PackstationClient:
             )
             if location_type == POSTSTATION or key not in stations:
                 stations[key] = NearbyStation(
-                    postal, number, f"{name} {number} · {address}{suffix}"
+                    postal,
+                    number,
+                    f"{name} {number} · {address}{suffix}",
+                    _station_controls(location_type, fields),
                 )
         return stations
 

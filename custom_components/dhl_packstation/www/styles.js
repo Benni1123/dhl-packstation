@@ -49,6 +49,14 @@ export const styles = `
   .compare-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(4,minmax(30px,9cqw)); align-items:center; gap:4px; }
   .compare-head { color:var(--secondary-text-color,#aaa); font-size:12px; font-weight:700; text-align:center; padding:0 0 4px; }
   .compare-head span:first-child { text-align:left; padding-left:4px; }
+  .station-favorite { color:var(--primary-text-color,#222); font-size:14px; }
+  .station-quick { margin:0 4px 5px; font-size:12px; color:var(--secondary-text-color,#666); overflow-wrap:anywhere; }
+  .station-quick.positive::before,.station-quick.caution::before { content:""; display:inline-block; width:6px; height:6px; margin-inline-end:6px; vertical-align:2px; border-radius:50%; background:var(--success-color,#55831f); }
+  .station-quick.caution::before { background:var(--warning-color,#a96302); }
+  .alternatives-button { display:block; width:100%; min-height:44px; margin:4px 0; padding:6px 10px; text-align:start; font-weight:650; background:none; border:1px solid var(--divider-color,#888); border-radius:8px; }
+  .alternatives-button[hidden],.station[hidden],.station-quick[hidden] { display:none; }
+  .alternatives-button::after { content:"⌄"; margin-inline-start:6px; }
+  .alternatives-button[aria-expanded="true"]::after { content:"⌃"; }
   .station { padding:5px 0; border-top:1px solid var(--divider-color,#444); }
   .station-toggle { position:relative; min-width:0; background:none; border:0; padding:5px 14px 5px 4px; text-align:left; min-height:44px; display:grid; gap:2px; }
   .station-name { font-size:14px; font-weight:700; overflow-wrap:anywhere; }

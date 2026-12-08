@@ -7,7 +7,13 @@
         "description": "Gib die Postleitzahl und Nummer deiner DHL-Packstation, Poststation oder deines im DHL-Standortfinder gelisteten DeinFach-Automaten ein. Ein DHL-Konto ist nicht erforderlich. Nicht jede Station liefert freie Fachzahlen. Lass die Nummer für die Umgebungssuche frei.",
         "data": {
           "postal_code": "Postleitzahl",
-          "station_number": "Stationsnummer"
+          "station_number": "Stationsnummer",
+          "station_type": "Stationstyp für die Umgebungssuche",
+          "display_only": "Nur Stationen mit Display"
+        },
+        "data_description": {
+          "station_type": "Lass die Stationsnummer frei, um nach dem gewählten Typ zu suchen.",
+          "display_only": "Filtert die Umgebungssuche auf Stationen mit gemeldetem Display."
         }
       },
       "nearby": {
@@ -21,7 +27,8 @@
       "invalid_location": "Bitte eine fünfstellige Postleitzahl und eine Stationsnummer mit ein bis vier Ziffern eingeben.",
       "station_not_found": "DHL hat diese konkrete Station nicht gefunden. Bitte die Postleitzahl des Standorts und die Nummer prüfen.",
       "invalid_response": "DHL hat unerwartete Daten geliefert. Bitte später erneut versuchen.",
-      "cannot_connect": "DHL ist nicht erreichbar oder begrenzt die Abfragen. Bitte später erneut versuchen."
+      "cannot_connect": "DHL ist nicht erreichbar oder begrenzt die Abfragen. Bitte später erneut versuchen.",
+      "no_nearby_results": "DHL meldet keine passenden Stationen für diese PLZ und Filter."
     },
     "abort": {
       "already_configured": "Diese Station ist bereits eingerichtet.",
@@ -107,6 +114,10 @@
         "notifier": {
           "name": "Benachrichtigungskanal",
           "description": "Name der mobile_app-Aktion ohne notify. Leer lassen für eine Home-Assistant-Meldung."
+        },
+        "expires": {
+          "name": "Suche beenden",
+          "description": "Leer für unbegrenzt. Erlaubt sind 1h, 4h, today (Tagesende) oder eine Uhrzeit heute in Deutschland (HH:MM)."
         }
       }
     },

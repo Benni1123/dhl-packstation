@@ -13,7 +13,7 @@ from custom_components.dhl_packstation.activity import PackstationActivity
 from custom_components.dhl_packstation.const import DOMAIN
 from custom_components.dhl_packstation.history import record_sample, weekday_totals
 
-from .conftest import DETAIL_URL
+from .conftest import DETAIL_URL, async_fire_time_changed
 from .test_integration import entity_id, setup
 
 STATION = "1-67141189"
@@ -269,3 +269,113 @@ async def test_alarm_does_not_combine_stations(hass, entry, mock_dhl, station):
     await coordinator.activity.async_observe(ready, coordinator.max_age)
     notify.assert_awaited_once()
     assert coordinator.activity.alarm_state["match"] == other_id
+
+
+@pytest.mark.parametrize(
+    ("expires", "timestamp"),
+    [
+        ("1h", "2026-11-13T01:00:00+00:00"),
+        ("4h", "2026-11-13T04:00:00+00:00"),
+        ("today", "2026-11-13T23:00:00+00:00"),
+        ("21:00", "2026-11-13T20:00:00+00:00"),
+    ],
+)
+async def test_alarm_expires_without_a_station_refresh(
+    hass, entry, mock_dhl, freezer, expires, timestamp
+):
+    """Expire a running search even when DHL sends no new data."""
+    await setup(hass, entry)
+    await hass.services.async_call(
+        DOMAIN,
+        "start_alarm",
+        {"stations": [STATION], "m": 99, "expires": expires},
+        blocking=True,
+    )
+    activity = hass.data[DOMAIN]
+    assert activity.alarm_state["expires_at"] == timestamp
+    deadline = datetime.fromisoformat(timestamp)
+    freezer.move_to(deadline)
+    async_fire_time_changed(hass, deadline)
+    await hass.async_block_till_done()
+    assert activity.alarm_state == {"status": "expired"}
+    assert hass.states.get(entity_id(hass, "source_timestamp")).attributes["alarm"] == {
+        "status": "expired"
+    }
+    await hass.services.async_call(
+        DOMAIN, "start_alarm", {"stations": [STATION], "m": 99}, blocking=True
+    )
+    assert activity.alarm_state["status"] == "waiting"
+
+
+async def test_restore_cannot_notify_after_deadline(hass, entry, mock_dhl, freezer):
+    """Reject expired saved requests before matching a fresh update."""
+    await setup(hass, entry)
+    notify = AsyncMock()
+    hass.services.async_register("notify", "mobile_app_test", notify)
+    await hass.services.async_call(
+        DOMAIN,
+        "start_alarm",
+        {
+            "stations": [STATION],
+            "m": 99,
+            "expires": "1h",
+            "notifier": "mobile_app_test",
+        },
+        blocking=True,
+    )
+    activity = hass.data[DOMAIN]
+    await activity.store.async_save(
+        {"history": {}, "alarm": {**activity.alarm, "sizes": {"m": 1}}}
+    )
+    freezer.move_to("2026-11-13T01:00:00+00:00")
+    restored = PackstationActivity(hass)
+    await restored.async_setup()
+    assert restored.alarm_state == {"status": "expired"}
+    notify.assert_not_called()
+    with pytest.raises(HomeAssistantError, match="remaining time"):
+        await hass.services.async_call(
+            DOMAIN,
+            "start_alarm",
+            {"stations": [STATION], "m": 5, "expires": "01:00"},
+            blocking=True,
+        )
+
+
+async def test_templates_are_private_persistent_and_editable(
+    hass, entry, mock_dhl, hass_ws_client, hass_read_only_access_token
+):
+    """Store in the current user's scope without exposing presets in states."""
+    ws = await hass_ws_client(hass)
+    await setup(hass, entry)
+
+    async def command(**msg):
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/alarm_templates", **msg})
+        return await ws.receive_json()
+
+    assert (await command())["result"] == []
+    request = {"name": " Retouren ", "stations": [STATION], "m": 2, "expires": "4h"}
+    reply = await command(save=request)
+    expected = {
+        "name": "Retouren",
+        "notifier": "none",
+        "expires": "4h",
+        "sizes": {"s": 0, "m": 2, "l": 0, "xl": 0},
+        "stations": [STATION],
+        "allow_larger": False,
+        "require_access": False,
+    }
+    assert reply["success"], reply
+    assert reply["result"] == [expected]
+    assert (
+        "templates"
+        not in hass.states.get(entity_id(hass, "source_timestamp")).attributes
+    )
+    hass.data[DOMAIN] = PackstationActivity(hass)
+    await hass.data[DOMAIN].async_setup()
+    assert (await command())["result"] == [expected]
+    other = await hass_ws_client(hass, access_token=hass_read_only_access_token)
+    await other.send_json_auto_id({"type": f"{DOMAIN}/alarm_templates"})
+    assert not (await other.receive_json())["success"]
+    assert not (await command(save=request, delete="Retouren"))["success"]
+    assert not (await command(save={**request, "name": "", "stations": []}))["success"]
+    assert (await command(delete="Retouren"))["result"] == []

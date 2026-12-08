@@ -20,11 +20,33 @@ export function weeklyWindows(hours) {
   });
 }
 
+function stationClock(now) {
+  const parts = Object.fromEntries(STATION_CLOCK.formatToParts(now).map(({ type, value }) => [type, value]));
+  return {
+    day: WEEKDAYS.indexOf(parts.weekday.toLowerCase()),
+    minute: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+export function validCollectionTime(time) {
+  return typeof time === "string" && (time === "24:00" || CLOCK_TIME.test(time));
+}
+
+export function nextCollection(times, now = new Date()) {
+  const { day, minute } = stationClock(now);
+  for (let offset = 0; offset <= 7; offset++) {
+    const weekday = (day + offset) % 7;
+    const values = times?.[WEEKDAYS[weekday]];
+    if (!Array.isArray(values)) continue;
+    const time = values.filter(validCollectionTime).sort().find(value => offset > 0 || minutes(value) > minute);
+    if (time) return { offset, weekday, time };
+  }
+  return null;
+}
+
 export function scheduledAccess(hours, now = new Date()) {
   if (hours?.kind !== "access") return { state: "unknown" };
-  const parts = Object.fromEntries(STATION_CLOCK.formatToParts(now).map(({ type, value }) => [type, value]));
-  const day = WEEKDAYS.indexOf(parts.weekday.toLowerCase());
-  const minute = Number(parts.hour) * 60 + Number(parts.minute);
+  const { day, minute } = stationClock(now);
   const schedule = weeklyWindows(hours);
   const intervals = [];
   for (let offset = -1; offset <= 7; offset++) {

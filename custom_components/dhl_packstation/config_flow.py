@@ -7,16 +7,19 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFl
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
 )
 
 from .api import (
+    POSTSTATION,
     InvalidResponse,
     NearbyStation,
     PackstationClient,
@@ -33,6 +36,28 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import PackstationConfigEntry
+
+STATION_TYPE = "station_type"
+DISPLAY_ONLY = "display_only"
+ALL_TYPES = "all"
+TYPE_OPTIONS = [
+    SelectOptionDict(value=ALL_TYPES, label="All"),
+    SelectOptionDict(value="PACKSTATION", label="Packstation"),
+    SelectOptionDict(value=POSTSTATION, label="Poststation"),
+    SelectOptionDict(value="DEIN_FACH", label="DeinFach"),
+]
+CONTROLS_LABELS = {
+    "de": {
+        "display": "Mit Display",
+        "app": "Nur per App",
+        "app_and_display": "Mit Display und App",
+    },
+    "en": {
+        "display": "With display",
+        "app": "App only",
+        "app_and_display": "With display and app",
+    },
+}
 
 
 class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -58,10 +83,20 @@ class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self._async_create_station(
                         await self._client().async_resolve(postal, number)
                     )
-                self._nearby = await self._client().async_nearby(postal)
+                station_type = user_input.get(STATION_TYPE, ALL_TYPES)
+                self._nearby = await self._client().async_nearby(
+                    postal, station_type if station_type != ALL_TYPES else None
+                )
+                if user_input.get(DISPLAY_ONLY):
+                    self._nearby = {
+                        key: station
+                        for key, station in self._nearby.items()
+                        if station.controls in ("display", "app_and_display")
+                    }
                 if not self._nearby:
-                    raise StationNotFound("No lockers nearby")
-                return await self.async_step_nearby()
+                    errors["base"] = "no_nearby_results"
+                else:
+                    return await self.async_step_nearby()
             except ValueError:
                 errors["base"] = "invalid_location"
             except StationNotFound:
@@ -70,12 +105,22 @@ class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_response"
             except PackstationError:
                 errors["base"] = "cannot_connect"
+        options = TYPE_OPTIONS.copy()
+        german = self.hass.config.language.startswith("de")
+        if german:
+            options[0] = SelectOptionDict(value=ALL_TYPES, label="Alle")
         return self.async_show_form(
             step_id="user",
             data_schema=probatio.Schema(
                 {
                     probatio.Required(CONF_POSTAL_CODE): TextSelector(),
                     probatio.Optional(CONF_STATION_NUMBER): TextSelector(),
+                    probatio.Optional(DISPLAY_ONLY, default=False): BooleanSelector(),
+                    probatio.Optional(STATION_TYPE, default=ALL_TYPES): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, mode=SelectSelectorMode.DROPDOWN
+                        )
+                    ),
                 }
             ),
             errors=errors,
@@ -107,8 +152,15 @@ class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
         configured = {
             entry.unique_id for entry in self.hass.config_entries.async_entries(DOMAIN)
         }
+        language = "de" if self.hass.config.language.startswith("de") else "en"
+        controls = CONTROLS_LABELS[language]
         options = [
-            SelectOptionDict(value=key, label=station.label)
+            SelectOptionDict(
+                value=key,
+                label=f"{station.label} · {controls[station.controls]}"
+                if station.controls in controls
+                else station.label,
+            )
             for key, station in self._nearby.items()
             if key not in configured
         ]

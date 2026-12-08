@@ -22,6 +22,122 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+async def check_feature_cards(page, artifact_dir):
+    """Check favorites, compact status and saved alarm templates in the real cards."""
+    await page.set_viewport_size({"width": 420, "height": 1250})
+    await page.clock.set_fixed_time(datetime(2026, 11, 13, 15, tzinfo=UTC))
+    await page.evaluate("""() => {
+        const hass = makeHass();
+        hass.user = {id:"mock-admin", is_admin:true};
+        window.savedTemplates = [];
+        hass.callWS = async ({type,save,delete:remove}) => {
+            if(type !== "dhl_packstation/alarm_templates") throw new Error(type);
+            if(save) {
+                const {s,m,l,xl,...rest} = save;
+                const template = {allow_larger:false,require_access:false,expires:"",...rest,sizes:{s,m,l,xl}};
+                window.savedTemplates = [...window.savedTemplates.filter(t=>t.name!==template.name), template];
+            }
+            if(remove) window.savedTemplates = window.savedTemplates.filter(t=>t.name!==remove);
+            return structuredClone(window.savedTemplates);
+        };
+        for (const [id, state] of Object.entries(hass.states)) {
+            if (id.includes("_189_")) state.attributes.location_type = "POSTSTATION";
+            if (id.endsWith("_source_timestamp")) state.state = "2026-11-13T14:58:00+00:00";
+        }
+        const stamp = hass.states["sensor.renamed_189_source_timestamp"].attributes;
+        stamp.collection_times = {fri:["17:00"],sat:["12:30"]};
+        const config = {type:"custom:dhl-packstation-overview-card",
+            stations:["1-67141189","1-33104182","1-35460101"],
+            station_names:{"1-67141189":"Postbank"}};
+        multi.setConfig(config);
+        multi.hass = hass;
+        window.featureHass = hass;
+        window.featureEditor = document.createElement('dhl-packstation-card-editor');
+        featureEditor.setConfig(config);
+        featureEditor.hass = hass;
+        featureEditor.addEventListener('config-changed', e => multi.setConfig(e.detail.config));
+        document.querySelector('#editor').replaceChildren(featureEditor);
+    }""")
+    multi = page.locator("dhl-packstation-overview-card")
+    editor = page.locator("#editor dhl-packstation-card-editor")
+    favorite = editor.get_by_role(
+        "button", name="Favorit: Packstation 182", exact=False
+    )
+    await favorite.click()
+    assert await favorite.get_attribute("aria-pressed") == "true"
+    await editor.get_by_role("switch", name="Kurzstatus anzeigen").check()
+    assert (
+        await multi.locator(".station").first.get_attribute("aria-label")
+        == "Packstation 182"
+    )
+    post = multi.get_by_role(
+        "region", name="Poststation 189 · Postbank", include_hidden=True
+    )
+    assert (
+        "Nächste reguläre Leerung heute 17:00"
+        in await post.locator(".station-quick").inner_text()
+    )
+    await multi.screenshot(path=str(artifact_dir / "quick-status.png"))
+    tools = multi.locator("dhl-packstation-tools")
+    await tools.get_by_role("button", name="Paketalarm").click()
+    await tools.locator('input[name="s"]').fill("1")
+    await tools.locator('input[name="m"]').fill("2")
+    await tools.locator('select[name="notifier"]').select_option(
+        "mobile_app_test_phone"
+    )
+    await tools.locator('select[name="expiry_mode"]').select_option("custom")
+    await tools.locator('input[name="expiry_time"]').fill("21:00")
+    alternatives = multi.get_by_role("button", name="1 passende Alternative")
+    assert await alternatives.is_visible()
+    assert not await post.is_visible()
+    await alternatives.click()
+    assert await alternatives.get_attribute("aria-expanded") == "true"
+    assert await post.is_visible()
+    await multi.locator(".compare").screenshot(
+        path=str(artifact_dir / "alternatives.png")
+    )
+    await tools.get_by_role("button", name="Neue Vorlage").click()
+    await tools.get_by_role("textbox", name="Vorlagenname").fill("Retouren <West>")
+    await tools.get_by_role("button", name="Vorlage speichern").click()
+    preset = tools.get_by_role("button", name="Retouren <West>")
+    await preset.wait_for()
+    await tools.get_by_role("button", name="Suche anpassen").click()
+    await tools.locator('input[name="m"]').fill("5")
+    await tools.locator('select[name="expiry_mode"]').select_option("1h")
+    await preset.click()
+    assert await tools.locator(".template-summary").is_visible()
+    assert await tools.locator('input[name="m"]').input_value() == "2"
+    assert await tools.locator('input[name="expiry_time"]').input_value() == "21:00"
+    await tools.locator("#alarm").screenshot(
+        path=str(artifact_dir / "alarm-templates.png")
+    )
+    await tools.get_by_role("button", name="Suche starten").click()
+    assert await page.evaluate("window.lastCall.data.expires") == "21:00"
+    assert (
+        await page.evaluate("window.lastCall.data.notifier") == "mobile_app_test_phone"
+    )
+    await tools.get_by_role("button", name="Vorlage löschen").click()
+    await preset.wait_for(state="detached")
+    await page.evaluate("""() => {
+        featureHass.states["sensor.renamed_189_source_timestamp"].attributes.alarm = { status:"expired" };
+        multi.hass = featureHass;
+    }""")
+    assert await tools.get_by_text("Suchzeit abgelaufen").is_visible()
+    assert await tools.get_by_role("button", name="Suche starten").is_visible()
+    await page.set_viewport_size({"width": 320, "height": 1300})
+    assert await multi.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert await tools.locator("#alarm").evaluate(
+        "el => el.scrollWidth <= el.clientWidth + 1"
+    )
+    if axe_path := os.environ.get("AXE_CORE_PATH"):
+        await page.add_script_tag(path=axe_path)
+        violations = await page.evaluate(
+            """async () => (await axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}))
+            .violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))"""
+        )
+        assert not violations, json.dumps(violations)
+
+
 async def main():
     """Check layouts, state changes, keyboard controls, editor and accessibility."""
     artifact_dir = Path(os.environ.get("CARD_ARTIFACT_DIR", "/tmp/dhl-card-check"))
@@ -236,9 +352,9 @@ async def main():
             assert await up.evaluate("""button => {
                 const buttons = [...button.closest('.station-option').querySelectorAll('button')];
                 const reference = button.getBoundingClientRect();
-                return buttons.length === 3 && buttons.every(control => {
+                return buttons.length === 4 && buttons.every(control => {
                     const box = control.getBoundingClientRect();
-                    const icon = control.querySelector('svg').getBoundingClientRect();
+                    const icon = control.querySelector('svg')?.getBoundingClientRect() ?? box;
                     return box.width === reference.width && box.height === reference.height
                         && Math.abs(box.left + box.right - icon.left - icon.right) < 1
                         && Math.abs(box.top + box.bottom - icon.top - icon.bottom) < 1;
@@ -615,6 +731,16 @@ async def main():
             await page.set_viewport_size({"width": 520, "height": 1800})
             await editor.screenshot(
                 path=str(artifact_dir / "overview-order-editor.png")
+            )
+            feature_page = await browser.new_page()
+            feature_page.on("pageerror", lambda error: errors.append(str(error)))
+            await feature_page.goto(
+                f"http://127.0.0.1:{server.server_port}/tests/frontend/preview.html"
+            )
+            await feature_page.evaluate("window.ready")
+            await check_feature_cards(feature_page, artifact_dir)
+            checks.append(
+                "favorite editor, alternatives, status, saved templates and alarm expiry"
             )
             assert not errors, errors
             await browser.close()

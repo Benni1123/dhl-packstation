@@ -37,11 +37,14 @@ export function singleView(station, config, hass) {
 
 export function overviewView(items, config, hass, expanded = new Set()) {
   const labels = text(hass), copy = COPY[language(hass)];
+  const favorites = new Set(config.favorite_stations);
   return `<div class="overview">
     <div class="compare" role="region" aria-label="${esc(copy.comparison)}">
       <p class="compare-result" role="status" hidden></p>
       <p class="access-plan-note" hidden>${esc(copy.scheduleBasis)}</p>
-      <div class="compare-row compare-head"><span>${esc(copy.stationCol)}</span>${SIZES.map(size => `<span>${size.toUpperCase()}</span>`).join("")}</div>
+      <div class="compare-row compare-head"><span>${esc(items.some(item => favorites.has(item.id)) ? copy.favorites : copy.stationCol)}</span>${SIZES.map(size => `<span>${size.toUpperCase()}</span>`).join("")}</div>
+      <div class="station-rows">
+        <button type="button" class="alternatives-button" data-action="alternatives" aria-expanded="false" hidden></button>
       ${items.map((station, index) => {
         const state = status(station), meta = station.meta;
         const name = stationName(station);
@@ -49,6 +52,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
         const location = station.customName || meta.location_name || meta.city || (isPoststation ? "" : labels.station);
         const accessibleName = station.customName ? `${name} · ${station.customName}` : name;
         const open = expanded.has(station.id);
+        const favorite = favorites.has(station.id) ? `<span class="station-favorite" aria-label="${esc(copy.favorite)}">★</span> ` : "";
         const total = station.entities.free_total?.state;
         const label = state === "fresh" && /^\d+$/.test(total ?? "") ? `${total} ${labels.unit}` : labels[state];
         const counts = SIZES.map(size => {
@@ -59,9 +63,10 @@ export function overviewView(items, config, hass, expanded = new Set()) {
         }).join("");
         return `<section class="station" aria-label="${esc(accessibleName)}">
           <div class="compare-row"><button type="button" class="station-toggle" data-action="station-details" data-entity="${esc(station.id)}" aria-expanded="${open}" aria-controls="station-${index}">
-            <span class="station-name">${esc([meta.station_number, location].filter(Boolean).join(" · "))}</span>
+            <span class="station-name">${favorite}${esc([meta.station_number, location].filter(Boolean).join(" · "))}</span>
             <span class="compare-label ${state}" data-default="${esc(label)}" data-state="${state}">${esc(label)}</span>${chevron}
           </button>${counts}</div>
+          ${config.show_quick_status ? `<p class="station-quick" hidden></p>` : ""}
           <div class="station-detail" id="station-${index}" ${open ? "" : "hidden"}>
             <p class="trip-assignment" hidden></p>
             <p class="address">${esc([name, meta.address, [meta.postal_code, meta.city].filter(Boolean).join(" ")].filter(Boolean).join(" · "))}</p>
@@ -69,6 +74,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
           </div>
         </section>`;
       }).join("")}
+      </div>
     </div>${config.show_disclaimer !== false ? `<p class="note">${esc(labels.disclaimer)}</p>` : ""}
   </div>`;
 }

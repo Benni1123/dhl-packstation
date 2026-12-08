@@ -3,7 +3,7 @@ import { styles } from "./styles.js";
 import { chevron, helpDialog, locker, overviewView, singleView } from "./view.js";
 import "./editor.js";
 import "./tools.js";
-import { COPY, fitLabel, packageFit, stationAccess } from "./station-view.js";
+import { COPY, fitLabel, packageFit, quickStatus, stationAccess } from "./station-view.js";
 
 class PackstationCard extends HTMLElement {
   constructor() {
@@ -52,6 +52,10 @@ class PackstationCard extends HTMLElement {
       else this._expandedStations.delete(entity);
       button.setAttribute("aria-expanded", String(open));
       this.shadowRoot.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+    }
+    if (button.dataset.action === "alternatives") {
+      this._showAlternatives = !this._showAlternatives;
+      this._updateComparison();
     }
     if (button.dataset.action === "info") this.shadowRoot.querySelector("dialog").showModal();
     if (button.dataset.action === "close") this.shadowRoot.querySelector("dialog").close();
@@ -111,6 +115,9 @@ class PackstationCard extends HTMLElement {
     const demand = this._tools?.demand ?? {};
     let matches = 0;
     const rows = [...this.shadowRoot.querySelectorAll(".station")];
+    const favorites = new Set(this._config.favorite_stations);
+    const hasFavorites = this._items.some(({ id }) => favorites.has(id));
+    const comparingFavorites = hasFavorites && Object.values(demand).some(value => Number.isInteger(value) && value > 0);
     const byId = new Map(rows.map(row => [row.querySelector(".station-toggle").dataset.entity, row]));
     let considered = 0;
     const sorted = this._items.map(station => {
@@ -121,7 +128,16 @@ class PackstationCard extends HTMLElement {
       const access = fit?.state === "fits" ? stationAccess(station, this._hass, now) : null;
       if (fit) considered++;
       const blocked = access && this._tools.requireAccess && !["always", "open"].includes(access.state);
-      if (access && !blocked) matches++;
+      const fits = Boolean(access && !blocked);
+      if (fits) matches++;
+      const favorite = favorites.has(station.id);
+      const short = node.querySelector(".station-quick");
+      if (short) {
+        const { label, tone } = quickStatus(station, this._hass, now);
+        short.hidden = !label;
+        if (short.textContent !== label) short.textContent = label;
+        short.className = `station-quick ${tone ?? ""}`;
+      }
       label.className = `compare-label ${blocked ? "partial" : fit?.state ?? label.dataset.state}`;
       const text = access ? `${blocked ? labels.fitButAccess : fitLabel(fit, labels)} · ${access.label}` : (fit ? fitLabel(fit, labels) : label.dataset.default);
       if (label.textContent !== text) label.textContent = text;
@@ -132,17 +148,39 @@ class PackstationCard extends HTMLElement {
       assignment.textContent = substitutions.map(({ count, size, candidate }) =>
         labels.allocated(count, size.toUpperCase(), candidate.toUpperCase())).join(" · ");
       const rank = { always: 0, open: 0, unknown: 1, closed: 2 }[access?.state] ?? 3;
-      return { node, rank };
-    }).sort((a, b) => a.rank - b.rank);
+      return { node, rank, fits, favorite };
+    }).sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.rank - b.rank);
+    const group = this.shadowRoot.querySelector(".station-rows");
+    const control = group.querySelector(".alternatives-button");
+    const showControl = comparingFavorites && !sorted.some(item => item.favorite && item.fits);
+    const alternatives = showControl ? sorted.filter(item => !item.favorite && item.fits) : [];
+    control.hidden = !alternatives.length;
+    this.shadowRoot.querySelector(".compare-head span").textContent = comparingFavorites ? labels.favorites : labels.stationCol;
+    if (!alternatives.length) this._showAlternatives = false;
+    else {
+      const caption = labels.alternatives(alternatives.length);
+      if (control.textContent !== caption) control.textContent = caption;
+    }
+    control.setAttribute("aria-expanded", String(Boolean(this._showAlternatives)));
+    const focus = this.shadowRoot.activeElement;
+    for (const { node, fits, favorite } of sorted) {
+      node.hidden = comparingFavorites && !favorite && !(this._showAlternatives && fits);
+    }
     if (sorted.some(({ node }, index) => node !== rows[index])) {
-      const focus = this.shadowRoot.activeElement;
-      let next = rows[0];
+      let next = group.firstElementChild;
       for (const { node } of sorted) {
         if (node === next) next = next.nextElementSibling;
-        else result.parentElement.insertBefore(node, next);
+        else group.insertBefore(node, next);
       }
-      if (this.shadowRoot.activeElement !== focus) focus?.focus({ preventScroll: true });
     }
+    if (alternatives.length) {
+      const firstOther = sorted.find(item => !item.favorite).node;
+      if (control.nextElementSibling !== firstOther) group.insertBefore(control, firstOther);
+    }
+    if (focus?.closest(".station")?.hidden || (focus === control && control.hidden)) {
+      (control.hidden ? sorted.find(item => !item.node.hidden)?.node.querySelector(".station-toggle") : control)
+        ?.focus({ preventScroll: true });
+    } else if (this.shadowRoot.activeElement !== focus) focus?.focus({ preventScroll: true });
     result.hidden = !considered;
     this.shadowRoot.querySelector(".access-plan-note").hidden = !considered;
     const label = labels.matches(matches, considered);
