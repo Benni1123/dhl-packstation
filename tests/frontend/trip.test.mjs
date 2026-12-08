@@ -31,6 +31,6 @@ test("next regular mailbox collection uses local time, skips past times and wrap
   deepEqual(nextCollection(values, new Date("2026-11-14T16:00:00Z")),
     { offset: 2, weekday: 0, time: "08:00" });
   deepEqual(nextCollection({ mon: ["24:00"] }, new Date("2026-11-16T22:30:00Z")),
-    { offset: 0, weekday: 0, time: "24:00" });
+    { offset: 1, weekday: 1, time: "00:00" });
   equal(nextCollection({ mon: ["99:00"] }), null);
 });
