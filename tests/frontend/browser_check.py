@@ -747,15 +747,24 @@ async def main():
                 == "1 von 3 Stationen passen"
             )
             compare_labels = await multi.locator(".compare-label").all_text_contents()
-            assert compare_labels == ["Passt", "1× S fehlt", "Daten fehlen"]
+            assert compare_labels[0].startswith("Passt · Zugang")
+            assert compare_labels[1:] == ["1× S fehlt", "Daten fehlen"]
+            assert await tools.locator('input[name="m"]').evaluate(
+                "el => el === el.getRootNode().activeElement"
+            )
+            access_switch = editor.locator('input[name="show_access_hours"]')
+            await access_switch.check()
+            assert await multi.locator(".compare-label").first.inner_text() == "Passt"
+            assert (
+                await multi.locator(".overview-access.positive").first.inner_text()
+                == "Zugang rund um die Uhr"
+            )
+            await access_switch.uncheck()
             assert await tools.locator(".station-fit").all_text_contents() == [
                 "Passt",
                 "Fehlt 1× S",
                 "Daten fehlen",
             ]
-            assert await tools.locator('input[name="m"]').evaluate(
-                "el => el === el.getRootNode().activeElement"
-            )
             skipped_station = tools.locator('input[name="station"]').nth(1)
             await skipped_station.uncheck()
             assert (
@@ -849,7 +858,10 @@ async def main():
                 await multi.locator(".station").first.get_attribute("aria-label")
                 == "Packstation 182"
             )
-            assert await multi.locator(".compare-label").first.inner_text() == "Passt"
+            assert (
+                await multi.locator(".compare-label").first.inner_text()
+                == "Passt · Zugang rund um die Uhr"
+            )
             assert (
                 await multi.locator(".compare-result").inner_text()
                 == "1 von 3 Stationen passen"

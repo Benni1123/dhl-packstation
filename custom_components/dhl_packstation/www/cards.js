@@ -172,6 +172,7 @@ class PackstationCard extends HTMLElement {
       if (accessLine) {
         const access = stationAccess(station, this._hass, now, true);
         this._setScheduleLine(accessLine, access.state === "unknown" ? "" : access.label);
+        accessLine.classList.toggle("positive", ["always", "open"].includes(access.state));
       }
       if (collectionLine) this._setScheduleLine(collectionLine, nextCollectionLabel(station, now, dayLabel, labels));
       if (relativeLine) {
@@ -208,10 +209,12 @@ class PackstationCard extends HTMLElement {
       const access = fit?.state === "fits" ? stationAccess(station, this._hass, now) : null;
       const blocked = access && this._tools.requireAccess && !["always", "open"].includes(access.state);
       label.className = `compare-label ${blocked ? "partial" : fit?.state ?? label.dataset.state}`;
-      const text = blocked ? `${labels.fitButAccess} · ${access.label}`
-        : fit ? fitLabel(fit, labels, true) : label.dataset.default;
+      const separateAccess = this._config.show_access_hours && access && access.state !== "unknown";
+      const inlineAccess = access && !separateAccess && (blocked || !this._config.show_access_hours);
+      const fitText = blocked ? labels.fitButAccess : fitLabel(fit, labels, true);
+      const text = inlineAccess ? `${fitText} · ${access.label}` : fit ? fitText : label.dataset.default;
       if (label.textContent !== text) label.textContent = text;
-      if (blocked) label.title = labels.scheduleBasis;
+      if (inlineAccess && access.state !== "unknown") label.title = labels.scheduleBasis;
       else label.removeAttribute("title");
       const substitutions = fit?.substitutions ?? [];
       assignment.hidden = !substitutions.length;
