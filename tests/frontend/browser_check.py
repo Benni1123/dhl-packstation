@@ -757,6 +757,13 @@ async def main():
             assert await tools.locator('input[name="m"]').evaluate(
                 "el => el === el.getRootNode().activeElement"
             )
+            skipped_station = tools.locator('input[name="station"]').nth(1)
+            await skipped_station.uncheck()
+            assert (
+                await multi.locator(".compare-label").nth(1).inner_text()
+                == "Daten fehlen"
+            )
+            await skipped_station.check()
             assert (
                 await tools.locator('option[value="none"]').inner_text()
                 == "HA-Glocke (ohne Push)"

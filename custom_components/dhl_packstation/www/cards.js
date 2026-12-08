@@ -218,7 +218,8 @@ class PackstationCard extends HTMLElement {
         labels.allocated(count, size.toUpperCase(), candidate.toUpperCase())).join(" · ");
       const rank = { always: 0, open: 0, unknown: 1, closed: 2 }[access?.state] ?? 3;
       return { node, rank, favorite: node.hasAttribute("data-favorite"), compared: Boolean(fit), fits: Boolean(access && !blocked) };
-    }).sort((a, b) => a.rank - b.rank);
+    }).sort((a, b) =>
+      Number(b.compared) - Number(a.compared) || Number(b.fits) - Number(a.fits) || a.rank - b.rank);
     const canShowAlternatives = favoritesOnly
       && !sorted.some(item => item.favorite && item.fits)
       && sorted.some(item => !item.favorite && item.fits);
