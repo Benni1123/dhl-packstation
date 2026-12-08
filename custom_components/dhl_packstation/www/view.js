@@ -55,7 +55,6 @@ export function overviewView(items, config, hass) {
   return `<div class="overview">
     <div class="compare" style="--station-columns:${tracks}" role="region" aria-label="${esc(copy.comparison)}">
       <p class="compare-result" role="status" hidden></p>
-      <p class="access-plan-note" hidden>${esc(copy.scheduleBasis)}</p>
       <button type="button" class="alternatives-button" data-action="alternatives" aria-expanded="false" hidden>${esc(copy.showAlternatives)}</button>
       <div class="compare-row compare-head"><div class="station-column-head"><span>${esc(copy.stationCol)}</span>${favoriteFilter}</div>${columns.map(column => `<span>${esc(columnLabel(column, labels))}</span>`).join("")}</div>
       ${items.map((station, index) => {

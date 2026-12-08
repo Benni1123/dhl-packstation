@@ -82,7 +82,7 @@ export const styles = `
   .address { margin:4px 0; color:var(--secondary-text-color,#aaa); font-size:13px; overflow-wrap:anywhere; }
   .station .timestamp { background:none; padding:0; margin-top:4px; font-size:12px; }
   .station .station-summary { margin-top:4px; }
-  .access-plan-note,.trip-assignment { margin:4px 0 8px; font-size:12px; color:var(--secondary-text-color,#666); }
+  .trip-assignment { margin:4px 0 8px; font-size:12px; color:var(--secondary-text-color,#666); }
   .trip-assignment { margin-top:8px; }
   .station-profile { display:grid; gap:7px; margin:12px 0 0; padding:10px 0 0; border-top:1px solid var(--divider-color,#888); font-size:13px; }
   .station-profile > div { display:grid; grid-template-columns:minmax(84px,1fr) minmax(0,2fr); gap:8px; }

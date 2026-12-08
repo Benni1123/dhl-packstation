@@ -208,9 +208,10 @@ class PackstationCard extends HTMLElement {
       const access = fit?.state === "fits" ? stationAccess(station, this._hass, now) : null;
       const blocked = access && this._tools.requireAccess && !["always", "open"].includes(access.state);
       label.className = `compare-label ${blocked ? "partial" : fit?.state ?? label.dataset.state}`;
-      const text = access ? `${blocked ? labels.fitButAccess : fitLabel(fit, labels)} · ${access.label}` : (fit ? fitLabel(fit, labels) : label.dataset.default);
+      const text = blocked ? `${labels.fitButAccess} · ${access.label}`
+        : fit ? fitLabel(fit, labels, true) : label.dataset.default;
       if (label.textContent !== text) label.textContent = text;
-      if (access) label.title = labels.scheduleBasis;
+      if (blocked) label.title = labels.scheduleBasis;
       else label.removeAttribute("title");
       const substitutions = fit?.substitutions ?? [];
       assignment.hidden = !substitutions.length;
@@ -248,7 +249,6 @@ class PackstationCard extends HTMLElement {
       (alternatives.hidden ? filter : alternatives)?.focus({ preventScroll: true });
     } else if (this.shadowRoot.activeElement !== focus) focus?.focus({ preventScroll: true });
     result.hidden = !considered;
-    this.shadowRoot.querySelector(".access-plan-note").hidden = !considered;
     const label = labels.matches(matches, considered);
     if (result.textContent !== label) result.textContent = label;
   }

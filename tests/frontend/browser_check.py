@@ -106,7 +106,7 @@ async def check_feature_cards(page, artifact_dir):
     await tools.locator('input[name="xl"]').fill("2")
     assert await alternatives.is_hidden()
     assert await post.is_visible()
-    assert await post.locator(".compare-label").inner_text() == "Fehlt 1× XL"
+    assert await post.locator(".compare-label").inner_text() == "1× XL fehlt"
     await tools.locator('input[name="xl"]').fill("0")
     await tools.get_by_role("button", name="Neue Vorlage").click()
     await tools.get_by_role("textbox", name="Vorlagenname").fill("Retouren <West>")
@@ -747,8 +747,7 @@ async def main():
                 == "1 von 3 Stationen passen"
             )
             compare_labels = await multi.locator(".compare-label").all_text_contents()
-            assert compare_labels[0].startswith("Passt · Zugang")
-            assert compare_labels[1:] == ["Fehlt 1× S", "Daten fehlen"]
+            assert compare_labels == ["Passt", "1× S fehlt", "Daten fehlen"]
             assert await tools.locator(".station-fit").all_text_contents() == [
                 "Passt",
                 "Fehlt 1× S",
@@ -850,10 +849,7 @@ async def main():
                 await multi.locator(".station").first.get_attribute("aria-label")
                 == "Packstation 182"
             )
-            assert (
-                "Zugang rund um die Uhr"
-                in await multi.locator(".compare-label").first.inner_text()
-            )
+            assert await multi.locator(".compare-label").first.inner_text() == "Passt"
             assert (
                 await multi.locator(".compare-result").inner_text()
                 == "1 von 3 Stationen passen"

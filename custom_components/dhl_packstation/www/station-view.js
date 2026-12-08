@@ -37,6 +37,7 @@ export const COPY = {
     templateError: "Vorlagen konnten nicht geladen oder gespeichert werden.",
     inbox: "HA-Glocke (ohne Push)", notifyHint: "Wähle ein Gerät für eine Push-Nachricht.", apple: "Apple Karten",
     fits: "Passt", noData: "Daten fehlen", shortage: "Fehlt", stationCol: "Station", comparison: "Freie Fächer im Vergleich",
+    overviewShortage: shortages => `${shortages.join(", ")} ${shortages.length === 1 && shortages[0].startsWith("1× ") ? "fehlt" : "fehlen"}`,
     matches: (count, total) => `${count} von ${total} Stationen passen`, start: "Suche starten", stop: "Suche stoppen", reset: "Neue Suche",
     waiting: "Warte auf passende Fächer", matched: "Passende Fächer gemeldet",
     error: "Aktion fehlgeschlagen. Prüfe Paketzahlen, Stationsauswahl und Benachrichtigung.",
@@ -77,6 +78,7 @@ export const COPY = {
     templateError: "Could not load or save templates.",
     inbox: "HA inbox (no push)", notifyHint: "Choose a device to receive a push notification.", apple: "Apple Maps",
     fits: "Fits", noData: "Data missing", shortage: "Missing", stationCol: "Station", comparison: "Compare free compartments",
+    overviewShortage: shortages => `${shortages.join(", ")} missing`,
     matches: (count, total) => `${count} of ${total} stations fit`, start: "Start search", stop: "Stop search", reset: "New search",
     waiting: "Waiting for matching compartments", matched: "Matching compartments reported",
     error: "Action failed. Check package counts, selected stations and notification.",
@@ -193,9 +195,10 @@ export function packageFit(station, demand, allowLarger = false) {
   return fitCompartments(demand, counts, allowLarger);
 }
 
-export function fitLabel(fit, copy) {
+export function fitLabel(fit, copy, overview = false) {
   if (!fit) return "";
-  return fit.shortages ? `${copy.shortage} ${fit.shortages.join(", ")}` : copy[fit.state];
+  if (!fit.shortages) return copy[fit.state];
+  return overview ? copy.overviewShortage(fit.shortages) : `${copy.shortage} ${fit.shortages.join(", ")}`;
 }
 
 export function stationAccess(station, hass, now, overview = false) {
