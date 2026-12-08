@@ -230,7 +230,9 @@ class PackstationCard extends HTMLElement {
     let matches = 0;
     let considered = 0;
     for (const { node, favorite, compared, fits } of sorted) {
-      node.hidden = favoritesOnly && !favorite && !(this._showAlternatives && fits);
+      // Keep unsuccessful searches visible even when the station is not a favorite.
+      const showSearchResult = compared && !fits;
+      node.hidden = favoritesOnly && !favorite && !showSearchResult && !(this._showAlternatives && fits);
       if (!node.hidden && compared) considered++;
       if (!node.hidden && fits) matches++;
     }

@@ -92,12 +92,22 @@ async def check_feature_cards(page, artifact_dir):
     await multi.get_by_role("button", name="Nur Favoriten").click()
     assert await alternatives.is_visible()
     assert not await post.is_visible()
+    unavailable = multi.locator(
+        ".station", has=page.locator('.station-toggle[data-entity="1-35460101"]')
+    )
+    assert await unavailable.is_visible()
+    assert await unavailable.locator(".compare-label").inner_text() == "Daten fehlen"
     await alternatives.click()
     assert await alternatives.get_attribute("aria-expanded") == "true"
     assert await post.is_visible()
     await multi.locator(".compare").screenshot(
         path=str(artifact_dir / "alternatives.png")
     )
+    await tools.locator('input[name="xl"]').fill("2")
+    assert await alternatives.is_hidden()
+    assert await post.is_visible()
+    assert await post.locator(".compare-label").inner_text() == "Fehlt 1× XL"
+    await tools.locator('input[name="xl"]').fill("0")
     await tools.get_by_role("button", name="Neue Vorlage").click()
     await tools.get_by_role("textbox", name="Vorlagenname").fill("Retouren <West>")
     await tools.get_by_role("button", name="Vorlage speichern").click()
