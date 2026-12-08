@@ -20,7 +20,7 @@ Each station becomes one device with seven entities:
 | --- | --- |
 | Free S / M / L / XL compartments | The exact nonnegative count returned by DHL, including zero |
 | Total free compartments | The sum when all four counts are available, plus station coordinates and the local weekday trend |
-| DHL data timestamp | The time of DHL's live observation, plus reported weekday utilization, operation type and regular access times as attributes when available |
+| DHL data timestamp | The time of DHL's live observation, plus reported weekday utilization, operation type, regular access times and mailbox collection times as attributes when available |
 | DHL data stale or missing | A diagnostic problem indicator for missing, old, or implausibly future-dated timestamps |
 
 One shared request per station runs every 15 minutes. Counts expire after 60 minutes by default, without waiting for the next HTTP request. Change the accepted age (30–1440 minutes) in the integration's options. This is a local freshness policy, not a DHL guarantee.
@@ -41,7 +41,7 @@ Open **DHL Packstation** with the button or find it under **Settings → Marketp
 
 Enter the station's postal code and number. Leave the station number empty to search for nearby Packstations, Poststations and DeinFach lockers. Stations already set up are hidden from the results. Setup uses the public DHL location finder and requires no DHL account or developer key.
 
-To upgrade from a beta or older release, select **0.5.0** in the version picker if needed, restart Home Assistant and reload the dashboard. Existing station entries, entity IDs and card settings carry over.
+To upgrade from a beta or older release, select **0.6.0** in the version picker if needed, restart Home Assistant and reload the dashboard. Existing station entries, entity IDs and card settings carry over.
 
 ### Manual ZIP installation
 
@@ -62,7 +62,7 @@ Edit a dashboard → Add card, then choose:
 - **DHL Packstation · Freie Fächer**: the single-station card, with four yellow compartment shapes, availability icons, timestamp, help dialog and collapsible header.
 - **DHL Packstation · Mehrere Stationen**: compact rows for comparing several stations, with S/M/L/XL, address, timestamp and separate freshness status per station.
 
-For Poststations, the station details show **Mailbox collection** below **Access hours** when DHL provides collection times.
+For Poststations, the station details show **Mailbox collection** below **Access hours** when DHL provides collection times. In both cards, open **Display** to hide the compartment availability notice.
 
 Use the visual card editor to select a station or restrict the overview to selected stations. In the overview editor, use the up and down buttons to reorder selected stations. The card follows the order of the `stations` list, including existing lists. Without a selection, the overview shows all configured stations in the default order (postal code, then station number). Above five compartments, the default is “many free”, as on DHL's page. Turn on exact counts in the editor if preferred. Renaming an entity or changing the system language does not break the station-to-sensor mapping. Clicking a compartment opens the corresponding HA more-info dialog.
 

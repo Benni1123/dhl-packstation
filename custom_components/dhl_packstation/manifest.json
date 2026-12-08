@@ -17,5 +17,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/TimMixedIt/dhl-packstation/issues",
   "requirements": [],
-  "version": "0.6.0b1"
+  "version": "0.6.0"
 }

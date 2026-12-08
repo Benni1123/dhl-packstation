@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0b1
+## 0.6.0
 
 - Find Poststations by postal code and hide stations that are already configured.
 - Show Poststation display operation and mailbox collection times when DHL provides them. Limit the optional collection request to three seconds.

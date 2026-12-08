@@ -18,7 +18,7 @@ Die Integration ist ein unabhängiges Community-Projekt.
 
 Voraussetzung ist **Home Assistant 2026.10.4 oder neuer**. Für eine selbst verwaltete Core-Installation brauchst du Python ab 3.14.2. Home Assistant muss `www.dhl.de` per HTTPS erreichen können. Die Einrichtung nutzt den öffentlichen DHL-Standortfinder. Ein DHL-Konto oder Entwicklerschlüssel ist dafür entbehrlich.
 
-Zum Update von einer Beta oder einer älteren Version wählst du bei Bedarf **0.5.0** in der Versionsauswahl. Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Die Integration übernimmt vorhandene Stationen, Entitäts-IDs und Karteneinstellungen.
+Zum Update von einer Beta oder einer älteren Version wählst du bei Bedarf **0.6.0** in der Versionsauswahl. Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Die Integration übernimmt vorhandene Stationen, Entitäts-IDs und Karteneinstellungen.
 
 Für die manuelle Installation entpackst du das Installations-ZIP des Releases und kopierst `custom_components/dhl_packstation` in den Home-Assistant-Konfigurationsordner. Die Datei `manifest.json` muss direkt in `custom_components/dhl_packstation` liegen. Danach folgst du ab Schritt 2 der Einrichtung. [Ausführliche Installationsanleitung](docs/INSTALLATION_DE.md)
 
@@ -30,7 +30,7 @@ Pro Station legt die Integration ein Gerät mit sieben Entitäten an.
 | --- | --- |
 | Freie Fächer S, M, L und XL | Je Größe ein Sensor mit der exakten von DHL gemeldeten Anzahl |
 | Freie Fächer gesamt | Summe bei vollständigen Fachzahlen sowie Standortkoordinaten und lokaler Wochentrend |
-| DHL-Datenstand | Zeitpunkt der DHL-Messung sowie, soweit verfügbar, Zugangszeiten, Bedienung und DHL-Wochenauslastung |
+| DHL-Datenstand | Zeitpunkt der DHL-Messung sowie, soweit verfügbar, Zugangszeiten, Bedienung, Briefkastenleerung und DHL-Wochenauslastung |
 | DHL-Daten veraltet oder fehlend | Diagnose für fehlende, zu alte oder unplausible Zeitstempel |
 
 Home Assistant fragt pro Station alle 15 Minuten ab. Standardmäßig gelten Fachzahlen nach 60 Minuten als veraltet. Die Grenze lässt sich in den Integrationsoptionen auf 30 bis 1440 Minuten einstellen. Fehlende oder veraltete Fachzahlen erscheinen als **nicht verfügbar**. Eine gemeldete Null bedeutet **keine freien Fächer**. Die vier Fachsensoren und der Gesamtsensor unterstützen die Langzeitstatistik von Home Assistant.
@@ -46,7 +46,7 @@ Die Integration lädt beide Karten automatisch. Wenn du die Integration gerade e
 
 Bei Poststationen zeigen die Stationsdetails unter **Zugangszeiten** auch die **Briefkastenleerung**, sofern DHL Leerungszeiten meldet.
 
-Im Karteneditor legst du die Stationen und ihre Reihenfolge fest. Ohne Auswahl sortiert die Karte alle eingerichteten Stationen nach PLZ und Nummer. Unter **Anzeige** kannst du genaue Fachzahlen statt „viele frei“ einschalten und Paketalarm und Standortkarte getrennt ein- oder ausblenden. Ein laufender Alarm läuft beim Ausblenden weiter.
+Im Karteneditor legst du die Stationen und ihre Reihenfolge fest. Ohne Auswahl sortiert die Karte alle eingerichteten Stationen nach PLZ und Nummer. Unter **Anzeige** kannst du in beiden Karten genaue Fachzahlen einschalten und den Hinweis zu freien Fächern ausblenden. In der Mehrstationskarte kannst du außerdem Paketalarm und Standortkarte separat ein- oder ausblenden. Ein laufender Alarm läuft beim Ausblenden weiter.
 
 | Einzelkarte | Mehrstationskarte |
 | --- | --- |

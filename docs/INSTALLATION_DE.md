@@ -1,6 +1,6 @@
 # DHL Packstation – Installation
 
-Version: **0.5.0**, benötigt **Home Assistant 2026.10.4 oder neuer**.
+Version **0.6.0** benötigt **Home Assistant 2026.10.4 oder neuer**.
 
 ## Über Marketplace / HACS
 
@@ -15,7 +15,7 @@ In **HACS** nach **DHL Packstation** suchen und die Integration herunterladen. A
 5. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **DHL Packstation** suchen.
 6. Die Postleitzahl und Nummer der Station eingeben. Für die Umgebungssuche nur die PLZ eingeben und die Nummer freilassen.
 
-Im DHL-Standortfinder gelistete DeinFach-Automaten richtest du ebenfalls mit Standort-PLZ und Stationsnummer ein. Freie Fächer werden angezeigt, soweit DHL aktuelle Zahlen meldet.
+Die Umgebungssuche findet Packstationen, Poststationen und von DHL gelistete DeinFach-Automaten. Du kannst diese Stationen auch direkt über Standort-PLZ und Stationsnummer einrichten. Freie Fächer werden angezeigt, soweit DHL aktuelle Zahlen meldet.
 
 Die Integration erzeugt ein Gerät pro Station mit vier Fachzahlsensoren für S/M/L/XL, einer Gesamtzahl und zwei Diagnosewerten: DHL-Datenstand und „DHL-Daten veraltet oder fehlend“. Weitere Stationen werden durch erneutes Hinzufügen der Integration eingerichtet.
 
