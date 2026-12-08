@@ -48,6 +48,7 @@ def normalize_location(postal_code: str, station_number: str) -> tuple[str, str]
 LOCATION_TYPES = ("PACKSTATION", "DEIN_FACH")
 POSTSTATION = "POSTSTATION"
 NEARBY_LOCATION_TYPES = ",".join((*LOCATION_TYPES, POSTSTATION))
+COLLECTION_REQUEST_TIMEOUT = 3
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 UTILIZATION_FIELDS = {f"packstn_utilization_{day}": day for day in WEEKDAYS}
 TIME_OF_DAY = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
@@ -109,6 +110,8 @@ def _station_controls(location_type: str, fields: dict[str, str]) -> str | None:
     """Identify operation modes using the DHL location finder's type codes."""
     if location_type == "DEIN_FACH":
         return "app_and_display"
+    if location_type == POSTSTATION:
+        return "display"
     station_type = fields.get("packstation_type")
     if station_type == "PS-FUSION":
         return "app_and_display"
@@ -241,13 +244,15 @@ class PackstationClient:
             tuple[str, int], tuple[float, dict[str, list[str]]]
         ] = {}
 
-    async def _get(self, path: str, **params: str | int) -> dict[str, Any]:
+    async def _get(
+        self, path: str, *, request_timeout: int = 20, **params: str | int
+    ) -> dict[str, Any]:
         """Fetch JSON without following redirects to another service."""
         try:
             async with self._session.get(
                 f"{API_BASE}/{path}",
                 params=params,
-                timeout=ClientTimeout(total=20),
+                timeout=ClientTimeout(total=request_timeout),
                 allow_redirects=False,
             ) as response:
                 if response.status in (204, 404):
@@ -287,7 +292,10 @@ class PackstationClient:
             return cached
         key = f"12-{poststation_id}"
         try:
-            details = await self._get(f"locationByPrimaryKeyPF/{key}")
+            details = await self._get(
+                f"locationByPrimaryKeyPF/{key}",
+                request_timeout=COLLECTION_REQUEST_TIMEOUT,
+            )
         except RateLimited as err:
             self._collection_cache[cache_key] = (
                 monotonic() + err.retry_after,
