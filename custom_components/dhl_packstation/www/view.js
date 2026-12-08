@@ -1,5 +1,5 @@
 import { COPY, stationSummary } from "./station-view.js";
-import { SIZES, availableCount, countLabel, escapeHTML as esc, language, status, text, timestamp } from "./data.js";
+import { SIZES, availableCount, countLabel, escapeHTML as esc, language, stationName, status, text, timestamp } from "./data.js";
 
 const icon = (body, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 export const locker = icon('<path fill="currentColor" d="M2 3h20v2H2zm1 4h5v4H3zm7 0h5v10h-5zm7 0h4v4h-4zM3 13h5v4H3zm14 0h4v4h-4zM3 19h5v3H3zm7 0h5v3h-5zm7 0h4v3h-4z"/>', "locker");
@@ -16,7 +16,7 @@ function compartment(station, size, config, labels) {
   const entity = station.entities[`free_${size}`]?.entityId;
   const label = countLabel(value, config.show_exact, labels);
   const stateClass = value === null ? "unknown" : value === 0 ? "empty" : "available";
-  return `<button class="tile ${stateClass}" data-action="more-info" data-entity="${esc(entity)}" ${entity ? "" : "disabled"} aria-label="${esc(`${size.toUpperCase()} ${label}, ${labels.station} ${station.meta.station_number}`)}">${stateIcon(value)}<span class="shape-space"><span class="shape ${size}">${size.toUpperCase()}</span></span> <span class="count">${esc(label)}</span></button>`;
+  return `<button class="tile ${stateClass}" data-action="more-info" data-entity="${esc(entity)}" ${entity ? "" : "disabled"} aria-label="${esc(`${size.toUpperCase()} ${label}, ${stationName(station)}`)}">${stateIcon(value)}<span class="shape-space"><span class="shape ${size}">${size.toUpperCase()}</span></span> <span class="count">${esc(label)}</span></button>`;
 }
 
 function updated(station, hass) {
@@ -30,7 +30,8 @@ export function singleView(station, config, hass) {
     ${state === "fresh" ? "" : `<p class="warning" role="status">${esc(labels[state])}</p>`}
     <div class="sizes-header"><h2>${esc(labels.sizes)}</h2><button class="info" data-action="info" aria-label="${esc(labels.info)}">${info}</button></div>
     <div class="grid">${SIZES.map((size) => compartment(station, size, config, labels)).join("")}</div>
-    ${updated(station, hass)}${stationSummary(station, hass, true)}<p class="note">${esc(labels.disclaimer)}</p>
+    ${updated(station, hass)}${stationSummary(station, hass, true)}
+    ${config.show_disclaimer !== false ? `<p class="note">${esc(labels.disclaimer)}</p>` : ""}
   </div>`;
 }
 
@@ -43,7 +44,9 @@ export function overviewView(items, config, hass, expanded = new Set()) {
       <div class="compare-row compare-head"><span>${esc(copy.stationCol)}</span>${SIZES.map(size => `<span>${size.toUpperCase()}</span>`).join("")}</div>
       ${items.map((station, index) => {
         const state = status(station), meta = station.meta;
-        const name = `${labels.station} ${meta.station_number}`;
+        const name = stationName(station);
+        const isPoststation = meta.location_type === "POSTSTATION";
+        const location = station.customName || meta.location_name || meta.city || (isPoststation ? "" : labels.station);
         const accessibleName = station.customName ? `${name} · ${station.customName}` : name;
         const open = expanded.has(station.id);
         const total = station.entities.free_total?.state;
@@ -56,7 +59,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
         }).join("");
         return `<section class="station" aria-label="${esc(accessibleName)}">
           <div class="compare-row"><button type="button" class="station-toggle" data-action="station-details" data-entity="${esc(station.id)}" aria-expanded="${open}" aria-controls="station-${index}">
-            <span class="station-name">${esc(`${meta.station_number} · ${station.customName || meta.location_name || meta.city || labels.station}`)}</span>
+            <span class="station-name">${esc([meta.station_number, location].filter(Boolean).join(" · "))}</span>
             <span class="compare-label ${state}" data-default="${esc(label)}" data-state="${state}">${esc(label)}</span>${chevron}
           </button>${counts}</div>
           <div class="station-detail" id="station-${index}" ${open ? "" : "hidden"}>
@@ -66,7 +69,7 @@ export function overviewView(items, config, hass, expanded = new Set()) {
           </div>
         </section>`;
       }).join("")}
-    </div><p class="note">${esc(labels.disclaimer)}</p>
+    </div>${config.show_disclaimer !== false ? `<p class="note">${esc(labels.disclaimer)}</p>` : ""}
   </div>`;
 }
 

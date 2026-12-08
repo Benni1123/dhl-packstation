@@ -188,6 +188,10 @@ async def main():
             assert await editor.locator('input[name="show_station_map"]').count() == 0
             await editor.locator('input[name="show_exact"]').check()
             assert await page.evaluate("window.edited.show_exact") is True
+            notice = editor.locator('input[name="show_disclaimer"]')
+            assert await notice.is_checked()
+            await notice.uncheck()
+            assert await page.evaluate("window.edited.show_disclaimer") is False
             await editor.locator('select[name="station"]').select_option("1-33104182")
             assert await page.evaluate("window.edited.station") == "1-33104182"
             await page.evaluate(
@@ -202,6 +206,14 @@ async def main():
             name_field = editor.get_by_role(
                 "textbox", name="Anzeigename: Packstation 189", exact=False
             )
+            rename = editor.get_by_role(
+                "button", name="Name ändern: Packstation 189", exact=False
+            )
+            assert await name_field.count() == 0
+            await rename.click()
+            assert await name_field.evaluate(
+                "el => el === el.getRootNode().activeElement"
+            )
             assert await name_field.get_attribute("placeholder") == "ALDI-Markt"
             await name_field.fill("  Markt <West>  ")
             assert await page.evaluate("window.edited.station_names") == {
@@ -211,14 +223,26 @@ async def main():
                 "182 · Lidl Markt",
                 "189 · Markt <West>",
             ]
+            await rename.click()
+            assert await name_field.count() == 0
+            assert await multi.locator(".note").count() == 1
+            await notice.uncheck()
+            assert await multi.locator(".note").count() == 0
+            await notice.check()
+            assert await multi.locator(".note").count() == 1
             up = editor.get_by_role(
                 "button", name="Nach oben verschieben: Packstation 189", exact=False
             )
             assert await up.evaluate("""button => {
-                const box = button.getBoundingClientRect();
-                const icon = button.querySelector('svg').getBoundingClientRect();
-                return Math.abs(box.left + box.right - icon.left - icon.right) < 1
-                    && Math.abs(box.top + box.bottom - icon.top - icon.bottom) < 1;
+                const buttons = [...button.closest('.station-option').querySelectorAll('button')];
+                const reference = button.getBoundingClientRect();
+                return buttons.length === 3 && buttons.every(control => {
+                    const box = control.getBoundingClientRect();
+                    const icon = control.querySelector('svg').getBoundingClientRect();
+                    return box.width === reference.width && box.height === reference.height
+                        && Math.abs(box.left + box.right - icon.left - icon.right) < 1
+                        && Math.abs(box.top + box.bottom - icon.top - icon.bottom) < 1;
+                });
             }""")
             await up.focus()
             await page.keyboard.press("Enter")
@@ -283,6 +307,7 @@ async def main():
                 }"""
             )
             await page.evaluate("editor.hass=makeHass(); multi.hass=makeHass()")
+            await rename.click()
             assert await name_field.input_value() == "Markt <West>"
             assert await multi.locator(".station-name").first.inner_text() == (
                 "189 · Markt <West>"

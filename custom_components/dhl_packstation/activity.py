@@ -192,7 +192,7 @@ class PackstationActivity:
         stamp = data.source_timestamp.astimezone(STATION_TIMEZONE).strftime(
             "%d.%m. %H:%M"
         )
-        station = f"Packstation {data.station_number} · {data.postal_code} {data.city}"
+        station = data.title
         german = self.hass.config.language.startswith("de")
         title = "Passende Fächer frei" if german else "Matching compartments available"
         day = (

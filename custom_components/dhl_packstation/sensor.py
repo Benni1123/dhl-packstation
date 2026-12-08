@@ -90,6 +90,8 @@ class SourceTimestampSensor(PackstationEntity, SensorEntity):
             attrs["station_controls"] = data.station_controls
         if hours := data.station_hours:
             attrs["station_hours"] = {"kind": hours.kind, "weekdays": hours.weekdays}
+        if data.collection_times:
+            attrs["collection_times"] = data.collection_times
         return attrs
 
     async def async_added_to_hass(self) -> None:

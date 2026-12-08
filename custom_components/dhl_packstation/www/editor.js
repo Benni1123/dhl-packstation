@@ -1,6 +1,7 @@
-import { escapeHTML as esc, stations, text } from "./data.js";
+import { escapeHTML as esc, stationName, stations, text } from "./data.js";
 
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const pencil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8l-4-4L5 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 class PackstationCardEditor extends HTMLElement {
   constructor() {
@@ -8,7 +9,7 @@ class PackstationCardEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.addEventListener("change", (event) => this._change(event));
     this.shadowRoot.addEventListener("input", (event) => this._changeName(event.target));
-    this.shadowRoot.addEventListener("click", (event) => this._move(event));
+    this.shadowRoot.addEventListener("click", (event) => this._click(event));
   }
 
   setConfig(config) { this._config = { ...config }; this._render(); }
@@ -34,19 +35,28 @@ class PackstationCardEditor extends HTMLElement {
     const config = { ...this._config };
     if (input.name === "title") config.title = input.value;
     if (input.name === "station") config.station = input.value;
-    if (["show_exact", "show_package_alarm", "show_station_map"].includes(input.name)) config[input.name] = input.checked;
+    if (input.matches('input[role="switch"]')) config[input.name] = input.checked;
     if (input.name === "stations") {
       const selected = new Set(config.stations);
       if (input.checked) selected.add(input.value);
       else selected.delete(input.value);
       config.stations = [...selected];
+      if (selected.size && !selected.has(this._editingName)) this._editingName = null;
     }
     this._save(config);
   }
 
-  _move(event) {
-    const button = event.target.closest("button[data-step]");
+  _click(event) {
+    const button = event.target.closest("button");
     if (!button || button.getAttribute("aria-disabled") === "true") return;
+    if (button.classList.contains("edit-name")) {
+      const { station } = button.dataset;
+      this._editingName = this._editingName === station ? null : station;
+      this._render();
+      this.shadowRoot.querySelector('input[name="station_name"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (!button.hasAttribute("data-step")) return;
     const selected = [...new Set(this._config.stations)];
     const from = selected.indexOf(button.dataset.station), to = from + Number(button.dataset.step);
     if (from < 0 || to < 0 || to >= selected.length) return;
@@ -72,15 +82,16 @@ class PackstationCardEditor extends HTMLElement {
       : items;
     const options = choices.map((item, index) => {
       const name = item.meta
-        ? `${labels.station} ${item.meta.station_number} · ${[item.meta.postal_code, item.meta.city].filter(Boolean).join(" ")}`
+        ? `${stationName(item)} · ${[item.meta.postal_code, item.meta.city].filter(Boolean).join(" ")}`
         : `${labels.stationUnavailable} · ${item.id}`;
-      const nameField = overview && item.meta && (!selected.size || selected.has(item.id))
-        ? `<input class="station-alias" type="text" name="station_name" data-station="${esc(item.id)}" aria-label="${esc(`${labels.displayName}: ${name}`)}" placeholder="${esc(item.meta.location_name || item.meta.city || labels.station)}">`
-        : "";
+      const canRename = overview && item.meta && (!selected.size || selected.has(item.id));
+      const editing = canRename && this._editingName === item.id;
+      const renameButton = canRename ? `<button type="button" class="edit-name" data-station="${esc(item.id)}" aria-label="${esc(`${labels.editName}: ${name}`)}" title="${esc(labels.editName)}" aria-expanded="${editing}" aria-controls="station-alias-${index}">${pencil}</button>` : "";
+      const nameField = canRename ? `<div class="station-alias" id="station-alias-${index}" ${editing ? "" : "hidden"}>${editing ? `<label>${esc(labels.displayName)}<input type="text" name="station_name" data-station="${esc(item.id)}" aria-label="${esc(`${labels.displayName}: ${name}`)}" placeholder="${esc(item.meta.location_name || item.meta.city || labels.station)}" aria-describedby="station-alias-hint"></label><small id="station-alias-hint">${esc(labels.nameHint)}</small>` : ""}</div>` : "";
       return overview
-        ? `<div class="station-option"><div class="station-fields"><label class="check"><input type="checkbox" name="stations" value="${esc(item.id)}" ${selected.has(item.id) ? "checked" : ""}>${esc(name)}</label>${nameField}</div>${selected.has(item.id) && selected.size > 1 ? `
+        ? `<div class="station-option"><label class="check"><input type="checkbox" name="stations" value="${esc(item.id)}" ${selected.has(item.id) ? "checked" : ""}>${esc(name)}</label>${renameButton}${selected.has(item.id) && selected.size > 1 ? `
           <button type="button" data-station="${esc(item.id)}" data-step="-1" aria-label="${esc(`${labels.moveUp}: ${name}`)}" aria-disabled="${index === 0}">${arrow}</button>
-          <button type="button" data-station="${esc(item.id)}" data-step="1" aria-label="${esc(`${labels.moveDown}: ${name}`)}" aria-disabled="${index === selected.size - 1}">${arrow}</button>` : ""}</div>`
+          <button type="button" data-station="${esc(item.id)}" data-step="1" aria-label="${esc(`${labels.moveDown}: ${name}`)}" aria-disabled="${index === selected.size - 1}">${arrow}</button>` : ""}${nameField}</div>`
         : `<option value="${esc(item.id)}" ${this._config.station === item.id ? "selected" : ""}>${esc(name)}</option>`;
     }).join("");
     const html = `<style>
@@ -89,10 +100,11 @@ class PackstationCardEditor extends HTMLElement {
       input[type="text"],select { box-sizing:border-box; width:100%; min-height:44px; border:1px solid var(--divider-color,#888); border-radius:6px; padding:10px; color:var(--primary-text-color); background:var(--card-background-color); font:inherit; }
       fieldset { min-width:0; border:1px solid var(--divider-color,#888); border-radius:6px; margin:16px 0; }
       .check { display:flex; align-items:center; gap:10px; min-height:44px; overflow-wrap:anywhere; } input[type="checkbox"] { flex:none; width:20px; height:20px; }
-      .station-option { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,auto); align-items:center; gap:4px; }
+      .station-option { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,auto); align-items:center; gap:4px; }
       .station-option + .station-option { margin-top:4px; }
-      input.station-alias { margin-inline-start:32px; width:calc(100% - 32px); }
-      .station-option button { display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:1px solid var(--divider-color,#888); border-radius:6px; background:var(--card-background-color); color:inherit; cursor:pointer; }
+      .station-alias { display:grid; grid-column:1/-1; min-width:0; gap:4px; margin:4px 0 8px 32px; }
+      .station-alias[hidden] { display:none; }
+      .station-option button { display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:1px solid var(--divider-color,#888); border-radius:6px; background:var(--card-background-color); color:inherit; cursor:pointer; font:inherit; }
       .station-option button svg { width:20px; height:20px; }
       .station-option button[data-step="1"] svg { transform:rotate(180deg); }
       .station-option button[aria-disabled="true"] { opacity:.45; cursor:default; }
@@ -106,9 +118,10 @@ class PackstationCardEditor extends HTMLElement {
       p { color:var(--secondary-text-color); font-size:13px; } :focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:2px; }
     </style>
     <label class="field">${esc(labels.title)}<input type="text" name="title" value="${esc(this._config.title ?? "")}" placeholder="${esc(overview ? labels.overview : labels.free)}"></label>
-    ${overview ? `<fieldset><legend>${esc(labels.selection)}</legend><p>${esc(labels.all)} ${esc(labels.orderHint)} ${esc(labels.nameHint)}</p>${options}</fieldset>` : `<label class="field">${esc(labels.station)}<select name="station">${options || `<option value="">${esc(labels.empty)}</option>`}</select></label>`}
+    ${overview ? `<fieldset><legend>${esc(labels.selection)}</legend><p>${esc(labels.all)} ${esc(labels.orderHint)}</p>${options}</fieldset>` : `<label class="field">${esc(labels.station)}<select name="station">${options || `<option value="">${esc(labels.empty)}</option>`}</select></label>`}
     <fieldset class="display"><legend>${esc(labels.cardOptions)}</legend>
       <label class="switch">${esc(labels.exact)}<input type="checkbox" role="switch" name="show_exact" ${this._config.show_exact ? "checked" : ""}></label>
+      <label class="switch">${esc(labels.showDisclaimer)}<input type="checkbox" role="switch" name="show_disclaimer" ${this._config.show_disclaimer !== false ? "checked" : ""}></label>
       ${overview ? `<label class="switch">${esc(labels.showAlarm)}<input type="checkbox" role="switch" name="show_package_alarm" ${this._config.show_package_alarm !== false ? "checked" : ""}></label>
       <label class="switch">${esc(labels.showMap)}<input type="checkbox" role="switch" name="show_station_map" ${this._config.show_station_map !== false ? "checked" : ""}></label>` : ""}
     </fieldset>`;
@@ -123,8 +136,8 @@ class PackstationCardEditor extends HTMLElement {
       if (input !== focused) input.value = byId.get(input.dataset.station).customName;
     }
     if (!rerendered) return;
-    if (focused?.matches("button[data-step]")) {
-      const replacement = [...this.shadowRoot.querySelectorAll("button[data-step]")].find(
+    if (focused?.matches("button[data-station]")) {
+      const replacement = [...this.shadowRoot.querySelectorAll("button[data-station]")].find(
         (button) => button.dataset.station === focused.dataset.station && button.dataset.step === focused.dataset.step);
       replacement?.focus({ preventScroll: true });
     } else if (focused?.name === "stations") {

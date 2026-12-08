@@ -57,8 +57,6 @@ type: custom:dhl-packstation-overview-card
 stations:
   - "1-67141189"
   - "1-33104182"
-station_names:
-  "1-67141189": "Beim Supermarkt"
 show_station_map: false
 show_package_alarm: true
 ```

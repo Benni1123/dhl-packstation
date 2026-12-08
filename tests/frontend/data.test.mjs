@@ -79,6 +79,14 @@ test("all data interpolated into HTML is escaped", () => {
   assert.ok(html.includes("&lt;strong&gt;Custom name&lt;/strong&gt;"));
 });
 
+test("the overview shows only the number before a Poststation name or alias", () => {
+  const station = fixture();
+  station.meta = { ...station.meta, location_type: "POSTSTATION", station_number: "701", location_name: "EDEKA Markt" };
+  assert.match(overviewView([station], {}, hass), /class="station-name">701 · EDEKA Markt</);
+  station.customName = "Meine Poststation";
+  assert.match(overviewView([station], {}, hass), /class="station-name">701 · Meine Poststation</);
+});
+
 test("package fit uses exact sizes, real zero, and only fresh known counts", async () => {
   const { packageFit } = await import("../../custom_components/dhl_packstation/www/station-view.js");
   const station = fixture();

@@ -73,6 +73,7 @@ export const styles = `
   .station-profile dd { margin:0; overflow-wrap:anywhere; }
   .access-hours { list-style:none; margin:0; padding:0; display:grid; gap:3px; }
   .access-hours li { display:grid; grid-template-columns:minmax(48px,auto) minmax(0,1fr); column-gap:8px; font-variant-numeric:tabular-nums; }
+  .collection-times .access-hours li { display:flex; flex-wrap:wrap; gap:0 5px; }
   dialog { color:var(--primary-text-color,#eee); background:var(--ha-card-background,var(--card-background-color,#191919)); border:1px solid var(--divider-color,#555); border-radius:12px; padding:24px; width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto; }
   dialog::backdrop { background:rgba(0,0,0,.55); }
   dialog h2 { font-size:20px; margin:0 0 16px; } dialog p { font-size:15px; line-height:1.6; }

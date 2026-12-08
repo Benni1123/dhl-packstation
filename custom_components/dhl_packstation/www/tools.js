@@ -1,4 +1,4 @@
-import { SIZES, escapeHTML as esc, language } from "./data.js";
+import { SIZES, escapeHTML as esc, language, stationName } from "./data.js";
 import { COPY, coordinates, fitLabel, packageFit, stationAccess } from "./station-view.js";
 import { alarmPanel, mapPanel, toolButton, toolsStyles } from "./tools-view.js";
 
@@ -150,12 +150,13 @@ class PackstationTools extends HTMLElement {
     this._alarm = alarm.find(value => value?.status) ?? {};
     const mapItems = this._showMap ? this._stations.filter(coordinates) : [];
     const notifications = Object.keys(this._hass?.services?.notify || {}).filter((key) => key.startsWith("mobile_app_")).sort();
-    const stations = this._stations.map((item) => [item.id, item.meta.station_number, item.customName || item.meta.city || item.meta.postal_code]);
+    const stations = this._stations.map((item) => [item.id, stationName(item), item.customName || item.meta.city || item.meta.postal_code]);
     const locations = JSON.stringify(mapItems.map(item => [
-      item.entities.free_total.entityId, item.meta.station_number, item.customName, item.meta.location_name, item.meta.city, item.meta.postal_code, coordinates(item),
+      item.entities.free_total.entityId, stationName(item), item.customName, item.meta.location_name, item.meta.city, item.meta.postal_code, coordinates(item),
     ]));
     const match = this._all.find((item) => item.id === this._alarm.match);
-    const signature = JSON.stringify([labels.alarm, this._alarm, match?.customName, stations, notifications, locations, this._showAlarm, this._showMap]);
+    const matchName = match ? match.customName || stationName(match) : "";
+    const signature = JSON.stringify([labels.alarm, this._alarm, matchName, stations, notifications, locations, this._showAlarm, this._showMap]);
     if (signature === this._signature) return;
     this._signature = signature;
     if ((this._activePanel === "alarm" && !this._showAlarm) || (this._activePanel === "map" && !this._showMap)) this._activePanel = null;
@@ -172,9 +173,9 @@ class PackstationTools extends HTMLElement {
         ${this._showAlarm ? toolButton("alarm", labels.alarm, "mdi:bell-outline", badge) : ""}
         ${this._showMap ? toolButton("map", labels.map, "mdi:map-outline") : ""}
       </div>
-      ${this._showAlarm ? alarmPanel(labels, { state, requested, match, compartments: this._alarm.compartments, stations, selected: this._selected, draft, notifications }) : ""}
+      ${this._showAlarm ? alarmPanel(labels, { state, requested, matchName, compartments: this._alarm.compartments, stations, selected: this._selected, draft, notifications }) : ""}
       ${this._showMap ? mapPanel(labels, mapItems, this._hass) : ""}`;
-    this._mapEntities = mapItems.map(item => ({ entity: item.entities.free_total.entityId, name: item.customName || `Packstation ${item.meta.station_number}`, label_mode: "state" }));
+    this._mapEntities = mapItems.map(item => ({ entity: item.entities.free_total.entityId, name: item.customName || stationName(item), label_mode: "state" }));
     if (locations === this._locations && this._map) this.shadowRoot.querySelector(".map-content")?.append(this._map);
     else this._map = null;
     this._locations = locations;

@@ -3,11 +3,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Packstation hinzufügen",
-        "description": "Gib die Postleitzahl und Nummer deiner DHL-Packstation oder deines im DHL-Standortfinder gelisteten DeinFach-Automaten ein. Ein DHL-Konto ist nicht erforderlich. Nicht jede Station liefert freie Fachzahlen. Lass die Nummer für die Umgebungssuche frei.",
+        "title": "Station hinzufügen",
+        "description": "Gib die Postleitzahl und Nummer deiner DHL-Packstation, Poststation oder deines im DHL-Standortfinder gelisteten DeinFach-Automaten ein. Ein DHL-Konto ist nicht erforderlich. Nicht jede Station liefert freie Fachzahlen. Lass die Nummer für die Umgebungssuche frei.",
         "data": {
           "postal_code": "Postleitzahl",
-          "station_number": "Packstationsnummer"
+          "station_number": "Stationsnummer"
         }
       },
       "nearby": {
@@ -18,13 +18,14 @@
       }
     },
     "error": {
-      "invalid_location": "Bitte eine fünfstellige Postleitzahl und eine Packstationsnummer mit ein bis vier Ziffern eingeben.",
-      "station_not_found": "DHL hat diese konkrete Packstation nicht gefunden. Bitte die Postleitzahl des Standorts und die Nummer prüfen.",
+      "invalid_location": "Bitte eine fünfstellige Postleitzahl und eine Stationsnummer mit ein bis vier Ziffern eingeben.",
+      "station_not_found": "DHL hat diese konkrete Station nicht gefunden. Bitte die Postleitzahl des Standorts und die Nummer prüfen.",
       "invalid_response": "DHL hat unerwartete Daten geliefert. Bitte später erneut versuchen.",
       "cannot_connect": "DHL ist nicht erreichbar oder begrenzt die Abfragen. Bitte später erneut versuchen."
     },
     "abort": {
-      "already_configured": "Diese Packstation ist bereits eingerichtet."
+      "already_configured": "Diese Station ist bereits eingerichtet.",
+      "all_nearby_configured": "Alle gefundenen Stationen sind bereits eingerichtet."
     }
   },
   "options": {
