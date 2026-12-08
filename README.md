@@ -14,7 +14,7 @@ Die Integration ist ein unabhängiges Community-Projekt.
 
 1. Öffne **DHL Packstation** über den Button oder über **Einstellungen → Marketplace**. Bei Home Assistant vor 2026.11 findest du die Integration in **HACS**. Wähle **Installieren** im Marketplace bzw. **Herunterladen** in HACS.
 2. Starte Home Assistant neu und öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → DHL Packstation**.
-3. Gib die **PLZ der Station** und die Stationsnummer ein. Lässt du die Nummer leer, kannst du Packstationen, Poststationen und DeinFach-Automaten in der Umgebung suchen. Bereits eingerichtete Stationen werden ausgeblendet. Für weitere Stationen fügst du die Integration erneut hinzu.
+3. Gib die **PLZ der Station** und die Stationsnummer ein. Lässt du die Nummer leer, kannst du Packstationen, Poststationen und DeinFach-Automaten in der Umgebung suchen. Die Umgebungssuche lässt sich nach **Stationstyp** und **Nur Stationen mit Display** filtern. Die Treffer zeigen die Bedienungsart, sofern DHL sie liefert. Bereits eingerichtete Stationen werden ausgeblendet. Für weitere Stationen fügst du die Integration erneut hinzu.
 
 Voraussetzung ist **Home Assistant 2026.10.4 oder neuer**. Für eine selbst verwaltete Core-Installation brauchst du Python ab 3.14.2. Home Assistant muss `www.dhl.de` per HTTPS erreichen können. Die Einrichtung nutzt den öffentlichen DHL-Standortfinder. Ein DHL-Konto oder Entwicklerschlüssel ist dafür entbehrlich.
 
@@ -46,7 +46,7 @@ Die Integration lädt beide Karten automatisch. Wenn du die Integration gerade e
 
 Bei Poststationen zeigen die Stationsdetails unter **Zugangszeiten** auch die **Briefkastenleerung**, sofern DHL Leerungszeiten meldet.
 
-Im Karteneditor legst du die Stationen und ihre Reihenfolge fest. Ohne Auswahl sortiert die Karte alle eingerichteten Stationen nach PLZ und Nummer. Unter **Anzeige** kannst du in beiden Karten genaue Fachzahlen einschalten und den Hinweis zu freien Fächern ausblenden. In der Mehrstationskarte kannst du außerdem Paketalarm und Standortkarte separat ein- oder ausblenden. Ein laufender Alarm läuft beim Ausblenden weiter.
+Im Karteneditor legst du die Stationen und ihre Reihenfolge fest. Ohne Auswahl sortiert die Karte alle eingerichteten Stationen nach PLZ und Nummer. Unter **Anzeige** kannst du in beiden Karten genaue Fachzahlen einschalten und den Hinweis zu freien Fächern ausblenden. In der Mehrstationskarte kannst du außerdem Paketalarm und Standortkarte separat ein- oder ausblenden. Ein laufender Alarm läuft beim Ausblenden weiter. Der optionale **Kurzstatus** zeigt direkt an der Stationszeile regulären Zugang, den DHL-Datenstand oder die nächste reguläre Briefkastenleerung.
 
 | Einzelkarte | Mehrstationskarte |
 | --- | --- |
@@ -67,6 +67,8 @@ Für die Einzelkarte nutzt du `type: custom:dhl-packstation-card` und `station` 
 
 Im Editor der Mehrstationskarte kannst du unter **Stationen auswählen** über das Stiftsymbol eigene Anzeigenamen eintragen. Sie gelten nur für diese Karte. Leere Felder verwenden weiterhin den DHL-Standortnamen oder den Ort.
 
+Im Karteneditor markierst du über den Stern deine **Favoriten**. Wenn keiner für den eingegebenen Bedarf passt, kannst du passende Alternativen aus der Stationsauswahl der Karte einblenden. Die Stationsauswahl im Alarm entscheidet, welche Stationen überwacht werden.
+
 ## Paketalarm und Stationsvergleich
 
 1. Öffne als Home-Assistant-Administrator den **Paketalarm** und gib deine Pakete ein, zum Beispiel **1× S und 2× M**. Die Übersicht zeigt sofort, welche ausgewählten Stationen alle Pakete aufnehmen können. Passende Stationen mit Zugang laut DHL-Wochenplan stehen zuerst. Ohne Paketeingabe gilt die gespeicherte Reihenfolge.
@@ -74,6 +76,8 @@ Im Editor der Mehrstationskarte kannst du unter **Stationen auswählen** über d
 3. Wähle die Stationen und das Benachrichtigungsziel. **HA-Glocke (ohne Push)** legt eine Meldung in Home Assistant ab. Für Push wählst du ein Gerät mit der Home-Assistant-App.
 4. Drücke **Suche starten**. Sobald eine ausgewählte Station passende und frische Fachzahlen meldet, bekommst du einmal eine Meldung. Ein Treffer kann sofort vorliegen. Die Suche übersteht einen Neustart. Mit **Suche stoppen** brichst du sie ab.
 5. Der Treffer nennt die zugeordneten Fächer. Bei vorhandenen Koordinaten führen die Routenbuttons in der Push-Nachricht direkt zu **Apple Karten** oder **Google Maps**.
+
+Über **Neue Vorlage** speicherst du Paketgrößen, Stationen, Empfänger und Suchoptionen für dein Home-Assistant-Konto. Die Vorlage lässt sich per Tipp laden und über **Suche anpassen** ändern. Unter **Suche endet** kannst du eine Dauer, das Tagesende oder eine Uhrzeit für heute in Deutschland wählen. Der Alarm endet dann auch ohne neue DHL-Daten und nach einem Neustart.
 
 Automationen können den Paketalarm mit `dhl_packstation.start_alarm` und `dhl_packstation.stop_alarm` steuern. [Vorschau der Paketsuche mit Beispieldaten](docs/images/package-trip.png)
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0b1
+
+- Add an optional quick status to the overview for scheduled access, the age of DHL data and the next regular mailbox collection.
+- Save reusable package-alarm templates per Home Assistant account and set an optional deadline that survives a restart.
+- Mark favorites in the card editor and reveal suitable alternatives in the comparison when none of the favorites fits.
+- Filter the postal-code search by station type or display availability and show the reported operating mode in the standard setup dialog.
+
 ## 0.6.0
 
 - Find Poststations by postal code and hide stations that are already configured.
