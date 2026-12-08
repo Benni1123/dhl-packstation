@@ -870,6 +870,11 @@ async def main():
                 "Fächer passen · Zugang ab"
                 in await station_row.locator(".compare-label").inner_text()
             )
+            assert await station_row.locator(".closed-access").is_visible()
+            await access_switch.check()
+            assert await station_row.locator(".overview-access.closed").is_visible()
+            assert await station_row.locator(".closed-access").count() == 0
+            await access_switch.uncheck()
             await app_row.locator(".station-toggle").click()
             assert (
                 await app_row.locator(".trip-assignment").inner_text()

@@ -173,6 +173,7 @@ class PackstationCard extends HTMLElement {
         const access = stationAccess(station, this._hass, now, true);
         this._setScheduleLine(accessLine, access.state === "unknown" ? "" : access.label);
         accessLine.classList.toggle("positive", ["always", "open"].includes(access.state));
+        accessLine.classList.toggle("closed", access.state === "closed");
       }
       if (collectionLine) this._setScheduleLine(collectionLine, nextCollectionLabel(station, now, dayLabel, labels));
       if (relativeLine) {
@@ -213,7 +214,17 @@ class PackstationCard extends HTMLElement {
       const inlineAccess = access && !separateAccess && (blocked || !this._config.show_access_hours);
       const fitText = blocked ? labels.fitButAccess : fitLabel(fit, labels, true);
       const text = inlineAccess ? `${fitText} · ${access.label}` : fit ? fitText : label.dataset.default;
-      if (label.textContent !== text) label.textContent = text;
+      const closedInline = inlineAccess && access.state === "closed";
+      if (label.textContent !== text || Boolean(label.firstElementChild) !== Boolean(closedInline)) {
+        if (closedInline) {
+          const accessText = document.createElement("span");
+          accessText.className = "closed-access";
+          accessText.textContent = access.label;
+          label.replaceChildren(`${fitText} · `, accessText);
+        } else {
+          label.textContent = text;
+        }
+      }
       if (inlineAccess && access.state !== "unknown") label.title = labels.scheduleBasis;
       else label.removeAttribute("title");
       const substitutions = fit?.substitutions ?? [];
