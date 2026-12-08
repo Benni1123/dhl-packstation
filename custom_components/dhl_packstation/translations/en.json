@@ -3,11 +3,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a Packstation",
-        "description": "Enter the postal code and number of your DHL Packstation or DeinFach locker listed in the DHL location finder. No DHL account is required. Free compartment data may not be available at every station. Leave the number blank to find nearby lockers.",
+        "title": "Add a station",
+        "description": "Enter the postal code and number of your DHL Packstation, Poststation, or DeinFach locker listed in the DHL location finder. No DHL account is required. Free compartment data may not be available at every station. Leave the number blank to find nearby lockers.",
         "data": {
           "postal_code": "Postal code",
-          "station_number": "Packstation number"
+          "station_number": "Station number"
         }
       },
       "nearby": {
@@ -18,13 +18,14 @@
       }
     },
     "error": {
-      "invalid_location": "Enter a five-digit postal code and a Packstation number with one to four digits.",
-      "station_not_found": "DHL did not return this exact Packstation. Check the postal code of the station and its number.",
+      "invalid_location": "Enter a five-digit postal code and a station number with one to four digits.",
+      "station_not_found": "DHL did not return this exact station. Check the postal code of the station and its number.",
       "invalid_response": "DHL returned unexpected data. Try again later.",
       "cannot_connect": "DHL could not be reached or is limiting requests. Try again later."
     },
     "abort": {
-      "already_configured": "This Packstation is already configured."
+      "already_configured": "This station is already configured.",
+      "all_nearby_configured": "All stations found are already configured."
     }
   },
   "options": {

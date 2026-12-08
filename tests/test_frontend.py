@@ -1,5 +1,6 @@
 """Check bundled static assets, automatic loading, and discovery metadata."""
 
+import re
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -20,8 +21,9 @@ async def test_cards_register_once_per_integration(hass):
         http.async_register_static_paths = AsyncMock()
         assert await async_setup(hass, {})
         http.async_register_static_paths.assert_awaited_once()
-        config = http.async_register_static_paths.call_args.args[0][0]
-        assert config.url_path == "/dhl_packstation"
+        config, legacy = http.async_register_static_paths.call_args.args[0]
+        assert re.fullmatch(r"/dhl_packstation/[0-9a-f]{16}", config.url_path)
+        assert legacy.url_path == "/dhl_packstation"
         assert config.cache_headers is False
         for name in [
             "cards.js",
@@ -34,7 +36,7 @@ async def test_cards_register_once_per_integration(hass):
             "station-view.js",
         ]:
             assert (Path(config.path) / name).is_file()
-    assert hass.data[DATA_EXTRA_MODULE_URL] == {"/dhl_packstation/cards.js?v=0.5.0"}
+    assert hass.data[DATA_EXTRA_MODULE_URL] == {f"{config.url_path}/cards.js"}
 
 
 async def test_static_modules_are_served(hass, hass_client):
@@ -42,10 +44,16 @@ async def test_static_modules_are_served(hass, hass_client):
     hass.data[DATA_EXTRA_MODULE_URL] = set()
     await async_setup_cards(hass)
     client = await hass_client()
-    response = await client.get("/dhl_packstation/cards.js")
+    (module_url,) = hass.data[DATA_EXTRA_MODULE_URL]
+    response = await client.get(module_url)
     assert response.status == 200
     assert "dhl-packstation-overview-card" in await response.text()
     assert "javascript" in response.content_type
+    response = await client.get(f"{module_url.rsplit('/', 1)[0]}/editor.js")
+    assert response.status == 200
+    assert "station-alias" in await response.text()
+    response = await client.get("/dhl_packstation/cards.js")
+    assert response.status == 200
     response = await client.get("/dhl_packstation/../manifest.json")
     assert response.status == 404
 

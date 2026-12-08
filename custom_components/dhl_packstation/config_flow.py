@@ -104,17 +104,22 @@ class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors["base"] = "invalid_response"
                 except PackstationError:
                     errors["base"] = "cannot_connect"
+        configured = {
+            entry.unique_id for entry in self.hass.config_entries.async_entries(DOMAIN)
+        }
+        options = [
+            SelectOptionDict(value=key, label=station.label)
+            for key, station in self._nearby.items()
+            if key not in configured
+        ]
+        if not options:
+            return self.async_abort(reason="all_nearby_configured")
         return self.async_show_form(
             step_id="nearby",
             data_schema=probatio.Schema(
                 {
                     probatio.Required(CONF_PRIMARY_KEY): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[
-                                SelectOptionDict(value=key, label=station.label)
-                                for key, station in self._nearby.items()
-                            ]
-                        )
+                        SelectSelectorConfig(options=options)
                     ),
                 },
             ),
@@ -125,7 +130,7 @@ class PackstationConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(station.primary_key)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
-            title=f"Packstation {station.station_number} · {station.postal_code} {station.city}",
+            title=station.title,
             data={
                 CONF_POSTAL_CODE: station.postal_code,
                 CONF_STATION_NUMBER: station.station_number,

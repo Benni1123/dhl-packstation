@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Find Poststations by postal code and hide stations that are already configured.
+- Show Poststation display operation and mailbox collection times when DHL provides them. Limit the optional collection request to three seconds.
+- Set a name for each station in the overview and toggle the compartment availability notice in both cards.
+- Load card modules from revision-specific URLs so browsers pick up updates to the bundled cards.
+
 ## 0.5.0
 
 - Show display or app operation and regular station access hours on both cards.

@@ -6,7 +6,8 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.dhl_packstation.const import DOMAIN
+from custom_components.dhl_packstation.api import NEARBY_LOCATION_TYPES
+from custom_components.dhl_packstation.const import API_BASE, DOMAIN
 
 from .conftest import LOOKUP_URL
 
@@ -95,10 +96,8 @@ async def test_options(hass, entry):
 
 async def test_nearby_setup(hass, aioclient_mock, station):
     """Choose a station outside the search postal code and verify its own address."""
-    from custom_components.dhl_packstation.const import API_BASE
-
     aioclient_mock.get(
-        f"{API_BASE}/nearbySearch?address=67142&maxResults=20&locationType=PACKSTATION,DEIN_FACH",
+        f"{API_BASE}/nearbySearch?address=67142&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
         json={
             "pfLocations": [
                 {"locationType": "POSTFILIALE"},
@@ -136,15 +135,116 @@ async def test_nearby_setup(hass, aioclient_mock, station):
     assert result["data"] == {**INPUT, "primary_key": "1-67141189"}
 
 
+@pytest.mark.parametrize("has_new_station", [True, False])
+async def test_nearby_excludes_configured_stations(
+    hass, entry, aioclient_mock, station, has_new_station
+):
+    results = [station]
+    if has_new_station:
+        results.append({**station, "zipCode": "67142", "primaryKeyPF": "1-67142189"})
+    aioclient_mock.get(
+        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
+        json={"pfLocations": results},
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+        data={"postal_code": "67141"},
+    )
+    assert aioclient_mock.call_count == 1
+    if has_new_station:
+        assert result["step_id"] == "nearby"
+        selector = next(iter(result["data_schema"].schema.values()))
+        assert [option["value"] for option in selector.config["options"]] == [
+            "1-67142189"
+        ]
+    else:
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "all_nearby_configured"
+
+
+async def test_poststation_discovery_and_exact_lookup_share_entry(
+    hass, aioclient_mock, station
+):
+    detail = {
+        **station,
+        "zipCode": "12345",
+        "city": "Musterstadt",
+        "street": "Beispielstraße",
+        "houseNo": "1",
+        "primaryKeyZipRegion": "42",
+        "primaryKeyPF": "1-1234542",
+        "pfOtherinfos": [{"type": "packstation_type", "content": "POSTSTATION"}],
+    }
+    nearby = {
+        **detail,
+        "locationType": "POSTSTATION",
+        "primaryKeyZipRegion": "",
+        "primaryKeyPF": "12-123",
+        "pfOtherinfos": [{"type": "packstationPrimaryKefPf", "content": "1-1234542"}],
+    }
+    aioclient_mock.get(
+        f"{API_BASE}/nearbySearch?address=12345&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
+        json={
+            "pfLocations": [
+                {
+                    **nearby,
+                    "pfOtherinfos": [
+                        {"type": "packstationPrimaryKefPf", "content": "1-5432142"}
+                    ],
+                },
+                nearby,
+                {**detail, "pfOtherinfos": []},
+            ]
+        },
+    )
+    aioclient_mock.get(
+        f"{API_BASE}/nearbySearch?address=12345:42&maxResults=1",
+        json={"pfLocations": [detail]},
+    )
+    aioclient_mock.get(f"{API_BASE}/locationByPrimaryKeyPF/1-1234542", json=detail)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+        data={"postal_code": "12345"},
+    )
+    selector = next(iter(result["data_schema"].schema.values()))
+    assert selector.config["options"] == [
+        {
+            "value": "1-1234542",
+            "label": "Poststation 42 · Beispielstraße 1 12345 Musterstadt",
+        }
+    ]
+    with patch(
+        "custom_components.dhl_packstation.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"primary_key": "1-1234542"}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Poststation 42 · 12345 Musterstadt"
+    assert result["data"] == {
+        "postal_code": "12345",
+        "station_number": "42",
+        "primary_key": "1-1234542",
+    }
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+        data={"postal_code": "12345", "station_number": "42"},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
 @pytest.mark.parametrize(
     ("payload", "error"),
     [({}, "invalid_response"), ({"pfLocations": []}, "station_not_found")],
 )
 async def test_nearby_errors(hass, aioclient_mock, payload, error):
-    from custom_components.dhl_packstation.const import API_BASE
-
     aioclient_mock.get(
-        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType=PACKSTATION,DEIN_FACH",
+        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
         json=payload,
     )
     result = await hass.config_entries.flow.async_init(
@@ -167,10 +267,8 @@ async def test_nearby_errors(hass, aioclient_mock, payload, error):
 async def test_nearby_detail_errors(
     hass, aioclient_mock, station, status, response, error
 ):
-    from custom_components.dhl_packstation.const import API_BASE
-
     aioclient_mock.get(
-        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType=PACKSTATION,DEIN_FACH",
+        f"{API_BASE}/nearbySearch?address=67141&maxResults=20&locationType={NEARBY_LOCATION_TYPES}",
         json={"pfLocations": [station]},
     )
     aioclient_mock.get(

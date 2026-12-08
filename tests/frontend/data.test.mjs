@@ -30,6 +30,8 @@ test("grouping uses stable attributes instead of translated or renamed entity ID
   const grouped = stations(data);
   assert.equal(grouped.length, 1);
   assert.equal(grouped[0].entities.free_s.entityId, "sensor.custom_name");
+  assert.equal(stations(data, { "1-67141189": " At the market " })[0].customName, "At the market");
+  assert.equal(grouped[0].customName, "");
   assert.deepEqual(stations(undefined), []);
 });
 
@@ -59,6 +61,9 @@ test("configuration validation rejects malformed inputs", () => {
   for (const input of [null, { station: 1 }, { station: "" }, { title: {} }, { show_exact: "false" }, { show_package_alarm: "false" }, { show_station_map: null }, { stations: "all" }, { stations: [null] }]) assert.throws(() => validateConfig(input, true));
   const hiddenTools = { show_package_alarm: false, show_station_map: false };
   assert.deepEqual(validateConfig(hiddenTools, true), hiddenTools);
+  for (const names of [null, [], "custom", { "": "Market" }, { "1-67141189": 123 }]) {
+    assert.throws(() => validateConfig({ station_names: names }, true), /station_names/);
+  }
   assert.deepEqual(validateConfig({ type: "custom:dhl-packstation-card" }, false), { type: "custom:dhl-packstation-card" });
 });
 
@@ -67,9 +72,19 @@ test("all data interpolated into HTML is escaped", () => {
   const station = fixture();
   station.meta.city = '<script>alert("x")</script>';
   station.meta.station_number = '"><img src=x>';
+  station.customName = '<strong>Custom name</strong>';
   const html = overviewView([station], {}, hass) + singleView(station, {}, hass);
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("&lt;strong&gt;Custom name&lt;/strong&gt;"));
+});
+
+test("the overview shows only the number before a Poststation name or alias", () => {
+  const station = fixture();
+  station.meta = { ...station.meta, location_type: "POSTSTATION", station_number: "701", location_name: "EDEKA Markt" };
+  assert.match(overviewView([station], {}, hass), /class="station-name">701 · EDEKA Markt</);
+  station.customName = "Meine Poststation";
+  assert.match(overviewView([station], {}, hass), /class="station-name">701 · Meine Poststation</);
 });
 
 test("package fit uses exact sizes, real zero, and only fresh known counts", async () => {

@@ -52,8 +52,8 @@ export const styles = `
   .station { padding:5px 0; border-top:1px solid var(--divider-color,#444); }
   .station-toggle { position:relative; min-width:0; background:none; border:0; padding:5px 14px 5px 4px; text-align:left; min-height:44px; display:grid; gap:2px; }
   .station-name { font-size:14px; font-weight:700; overflow-wrap:anywhere; }
-  .station-toggle::after { content:""; position:absolute; right:4px; top:10px; width:5px; height:5px; border:solid var(--secondary-text-color,#aaa); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
-  .station-toggle[aria-expanded="true"]::after { transform:rotate(225deg); top:13px; }
+  .station-toggle .chevron { position:absolute; inset-inline-end:2px; top:50%; width:12px; height:12px; color:var(--secondary-text-color,#aaa); transform:translateY(-50%); }
+  .station-toggle[aria-expanded="true"] .chevron { transform:translateY(-50%) rotate(180deg); }
   .compare-label { color:var(--secondary-text-color,#aaa); font-size:12px; overflow-wrap:anywhere; }
   .compare-label.fits { color:var(--success-color,#89bd3d); font-weight:700; }
   .compare-label.shortage { font-weight:650; }
@@ -73,6 +73,7 @@ export const styles = `
   .station-profile dd { margin:0; overflow-wrap:anywhere; }
   .access-hours { list-style:none; margin:0; padding:0; display:grid; gap:3px; }
   .access-hours li { display:grid; grid-template-columns:minmax(48px,auto) minmax(0,1fr); column-gap:8px; font-variant-numeric:tabular-nums; }
+  .collection-times .access-hours li { display:flex; flex-wrap:wrap; gap:0 5px; }
   dialog { color:var(--primary-text-color,#eee); background:var(--ha-card-background,var(--card-background-color,#191919)); border:1px solid var(--divider-color,#555); border-radius:12px; padding:24px; width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto; }
   dialog::backdrop { background:rgba(0,0,0,.55); }
   dialog h2 { font-size:20px; margin:0 0 16px; } dialog p { font-size:15px; line-height:1.6; }

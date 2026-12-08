@@ -4,8 +4,10 @@ import json
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from aiohttp import ClientSession
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
@@ -51,6 +53,33 @@ async def test_setup_entities(hass, entry, mock_dhl):
     )
     assert device is not None
     assert device.manufacturer == "DHL"
+
+
+@pytest.mark.parametrize(
+    ("title", "expected_title"),
+    [
+        ("Packstation 189 · 67141 Neuhofen", "Poststation 189 · 67141 Neuhofen"),
+        ("Meine Station", "Meine Station"),
+    ],
+)
+async def test_existing_poststation_keeps_identity_and_custom_title(
+    hass, entry, aioclient_mock, station, title, expected_title
+):
+    hass.config_entries.async_update_entry(entry, title=title)
+    station["pfOtherinfos"] = [{"type": "packstation_type", "content": "POSTSTATION"}]
+    aioclient_mock.get(DETAIL_URL, json=station)
+    await setup(hass, entry)
+    assert entry.title == expected_title
+    assert entry.unique_id == "1-67141189"
+    total = hass.states.get(entity_id(hass, "free_total"))
+    assert total.attributes["location_type"] == "POSTSTATION"
+    timestamp = hass.states.get(entity_id(hass, "source_timestamp"))
+    assert timestamp.attributes["station_controls"] == "display"
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, "1-67141189"), entry.entry_id
+    )
+    assert device.model == "Poststation"
+    assert device.name == "Poststation 189 · 67141"
 
 
 async def test_deinfach_setup_and_refresh(hass, aioclient_mock):
@@ -150,6 +179,82 @@ async def test_weekday_utilization_survives_missing_live_counts(
     mock_dhl.get(DETAIL_URL, status=503)
     await entry.runtime_data.async_refresh()
     assert "dhl_weekday_utilization" not in hass.states.get(timestamp).attributes
+
+
+@pytest.mark.parametrize("linked_status", [200, 503])
+async def test_poststation_collection_is_optional_and_cached(
+    hass, entry, aioclient_mock, station, linked_status
+):
+    station["poststationID"] = 123
+    station["pfOtherinfos"] = [{"type": "packstation_type", "content": "POSTSTATION"}]
+    aioclient_mock.get(DETAIL_URL, json=station)
+    collection = {"type": "COLLECTION_TIME", "weekday": 1, "timeTo": "09:30"}
+    aioclient_mock.get(
+        f"{API_BASE}/locationByPrimaryKeyPF/12-123",
+        status=linked_status,
+        json={
+            "primaryKeyPF": "12-123",
+            "locationType": "POSTSTATION",
+            "pfOtherinfos": [
+                {"type": "packstationPrimaryKefPf", "content": station["primaryKeyPF"]}
+            ],
+            "pfTimeinfos": [
+                collection,
+                collection,
+                {**collection, "timeTo": "18:00"},
+                {**collection, "weekday": 2, "timeTo": "invalid"},
+                {**collection, "type": "ACCESS_TIME", "timeTo": "24:00"},
+            ],
+        },
+    )
+    await setup(hass, entry)
+    timestamp = entity_id(hass, "source_timestamp")
+    assert hass.states.get(entity_id(hass, "free_total")).state == "28"
+    expected = {"mon": ["09:30", "18:00"]} if linked_status == 200 else None
+    assert hass.states.get(timestamp).attributes.get("collection_times") == expected
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DETAIL_URL, json=station)
+    await entry.runtime_data.async_refresh()
+    assert aioclient_mock.call_count == 1
+    assert hass.states.get(timestamp).attributes.get("collection_times") == expected
+
+
+async def test_poststation_collection_timeout_keeps_locker_data(
+    hass, entry, aioclient_mock, station
+):
+    """Treat a slow collection endpoint as optional, with a shorter deadline."""
+    station["poststationID"] = 148
+    station["pfOtherinfos"] = [
+        {"type": "packstation_type", "content": "POSTSTATION"},
+        {"type": "packstation_model", "content": "PPL01_D"},
+    ]
+    linked_url = f"{API_BASE}/locationByPrimaryKeyPF/12-148"
+    aioclient_mock.get(DETAIL_URL, json=station)
+    aioclient_mock.get(linked_url, exc=TimeoutError())
+
+    with patch.object(
+        ClientSession, "get", autospec=True, side_effect=ClientSession.get
+    ) as get:
+        await setup(hass, entry)
+
+    deadlines = {
+        call.args[1]: call.kwargs["timeout"].total
+        for call in get.call_args_list
+        if call.args[1] in (DETAIL_URL, linked_url)
+    }
+    assert deadlines == {DETAIL_URL: 20, linked_url: 3}
+    assert hass.states.get(entity_id(hass, "free_total")).state == "28"
+    assert (
+        "collection_times"
+        not in hass.states.get(entity_id(hass, "source_timestamp")).attributes
+    )
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DETAIL_URL, json=station)
+    await entry.runtime_data.async_refresh()
+    assert aioclient_mock.call_count == 1
+    assert hass.states.get(entity_id(hass, "free_total")).state == "28"
 
 
 async def test_german_names_and_unit_translation(hass, entry, mock_dhl):

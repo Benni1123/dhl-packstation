@@ -15,7 +15,8 @@ const translations = {
     station: "Packstation", title: "Titel", all: "Ohne Auswahl werden alle eingerichteten Stationen angezeigt.", exact: "Genaue Fachzahlen anzeigen", selection: "Stationen auswählen",
     moveUp: "Nach oben verschieben", moveDown: "Nach unten verschieben", stationUnavailable: "Station nicht verfügbar",
     orderHint: "Mit den Pfeilen legst du die Reihenfolge der ausgewählten Stationen fest.",
-    cardOptions: "Anzeige", showAlarm: "Paketalarm anzeigen", showMap: "Standortkarte anzeigen",
+    displayName: "Anzeigename", editName: "Name ändern", nameHint: "Ein leeres Feld verwendet den Standardnamen.",
+    cardOptions: "Anzeige", showAlarm: "Paketalarm anzeigen", showMap: "Standortkarte anzeigen", showDisclaimer: "Hinweis zu freien Fächern anzeigen",
   },
   en: {
     free: "Free compartments", overview: "Packstations", sizes: "Compartment sizes:",
@@ -31,7 +32,8 @@ const translations = {
     station: "Packstation", title: "Title", all: "Leave the selection empty to show all configured stations.", exact: "Show exact compartment counts", selection: "Select stations",
     moveUp: "Move up", moveDown: "Move down", stationUnavailable: "Station unavailable",
     orderHint: "Use the arrows to set the order of the selected stations.",
-    cardOptions: "Display", showAlarm: "Show package alarm", showMap: "Show station map",
+    displayName: "Display name", editName: "Change name", nameHint: "Leave the field blank to use the default name.",
+    cardOptions: "Display", showAlarm: "Show package alarm", showMap: "Show station map", showDisclaimer: "Show compartment availability notice",
   },
 };
 
@@ -40,6 +42,11 @@ export function language(hass) {
 }
 
 export function text(hass) { return translations[language(hass)]; }
+
+export function stationName(station) {
+  const { location_type, station_number } = station.meta;
+  return `${location_type === "POSTSTATION" ? "Poststation" : "Packstation"} ${station_number}`;
+}
 
 export function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -53,13 +60,16 @@ export function count(state) {
   return Number.isSafeInteger(value) ? value : null;
 }
 
-export function stations(hass) {
+export function stations(hass, names = {}) {
   const groups = new Map();
   for (const [entityId, state] of Object.entries(hass?.states || {})) {
     const attr = state.attributes || {};
     if (!attr.dhl_packstation_id || !attr.dhl_packstation_key) continue;
     const id = attr.dhl_packstation_id;
-    if (!groups.has(id)) groups.set(id, { id, entities: {}, meta: attr });
+    if (!groups.has(id)) {
+      const customName = Object.hasOwn(names, id) ? names[id].trim() : "";
+      groups.set(id, { id, entities: {}, meta: attr, customName });
+    }
     groups.get(id).entities[attr.dhl_packstation_key] = { ...state, entityId };
   }
   return [...groups.values()].sort((a, b) =>
@@ -104,9 +114,16 @@ export function validateConfig(config, overview) {
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   if (config.station !== undefined && (typeof config.station !== "string" || !config.station.trim())) throw new Error("station must be a station identifier");
   if (config.title !== undefined && typeof config.title !== "string") throw new Error("title must be text");
-  for (const key of overview ? ["show_exact", "show_package_alarm", "show_station_map"] : ["show_exact"]) {
+  for (const key of overview ? ["show_exact", "show_disclaimer", "show_package_alarm", "show_station_map"] : ["show_exact", "show_disclaimer"]) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") throw new Error(`${key} must be true or false`);
   }
   if (overview && config.stations !== undefined && (!Array.isArray(config.stations) || config.stations.some((id) => typeof id !== "string" || !id.trim()))) throw new Error("stations must be a list of station identifiers");
+  if (overview && config.station_names !== undefined) {
+    const names = config.station_names;
+    if (!names || typeof names !== "object" || Array.isArray(names) ||
+        Object.entries(names).some(([id, name]) => !id.trim() || typeof name !== "string")) {
+      throw new Error("station_names must map station identifiers to text");
+    }
+  }
   return { ...config };
 }

@@ -7,7 +7,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .activity import PackstationActivity
-from .api import PackstationClient
+from .api import POSTSTATION, PackstationClient
 from .const import CONF_PRIMARY_KEY, DOMAIN
 from .coordinator import PackstationConfigEntry, PackstationCoordinator
 from .frontend import async_setup_cards
@@ -31,6 +31,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PackstationConfigEntry) 
         hass, entry, PackstationClient(async_get_clientsession(hass))
     )
     await coordinator.async_config_entry_first_refresh()
+    station = coordinator.data
+    if station.location_type == POSTSTATION:
+        old_title = f"Packstation {station.station_number} · {station.postal_code} {station.city}"
+        if entry.title == old_title:
+            hass.config_entries.async_update_entry(entry, title=station.title)
     entry.runtime_data = coordinator
     entry.async_on_unload(coordinator.async_cancel_expiry)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))

@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from time import monotonic
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -45,6 +46,9 @@ def normalize_location(postal_code: str, station_number: str) -> tuple[str, str]
 
 
 LOCATION_TYPES = ("PACKSTATION", "DEIN_FACH")
+POSTSTATION = "POSTSTATION"
+NEARBY_LOCATION_TYPES = ",".join((*LOCATION_TYPES, POSTSTATION))
+COLLECTION_REQUEST_TIMEOUT = 3
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 UTILIZATION_FIELDS = {f"packstn_utilization_{day}": day for day in WEEKDAYS}
 TIME_OF_DAY = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
@@ -90,20 +94,24 @@ def _weekday_utilization(other_info: object) -> dict[str, int]:
     return utilization
 
 
-def _station_controls(location_type: str, other_info: object) -> str | None:
+def _info_fields(other_info: object) -> dict[str, str]:
+    if not isinstance(other_info, list):
+        return {}
+    return {
+        field: value
+        for item in other_info
+        if isinstance(item, dict)
+        and isinstance(field := item.get("type"), str)
+        and isinstance(value := item.get("content"), str)
+    }
+
+
+def _station_controls(location_type: str, fields: dict[str, str]) -> str | None:
     """Identify operation modes using the DHL location finder's type codes."""
     if location_type == "DEIN_FACH":
         return "app_and_display"
-    fields = {}
-    if isinstance(other_info, list):
-        for item in other_info:
-            if isinstance(item, dict) and item.get("type") in (
-                "packstation_type",
-                "packstation_model",
-            ):
-                value = item.get("content")
-                if isinstance(value, str):
-                    fields[item["type"]] = value
+    if location_type == POSTSTATION:
+        return "display"
     station_type = fields.get("packstation_type")
     if station_type == "PS-FUSION":
         return "app_and_display"
@@ -155,6 +163,25 @@ def _station_hours(time_info: object) -> StationHours | None:
     )
 
 
+def _collection_times(time_info: object) -> dict[str, list[str]]:
+    """Read collection deadlines, rather than the start of each DHL time window."""
+    if not isinstance(time_info, list):
+        return {}
+    weekdays: dict[str, set[str]] = {}
+    for row in time_info:
+        if not isinstance(row, dict) or row.get("type") != "COLLECTION_TIME":
+            continue
+        day, end = row.get("weekday"), row.get("timeTo")
+        if (
+            type(day) is int
+            and 1 <= day <= len(WEEKDAYS)
+            and isinstance(end, str)
+            and (end == "24:00" or TIME_OF_DAY.fullmatch(end))
+        ):
+            weekdays.setdefault(WEEKDAYS[day - 1], set()).add(end)
+    return {day: sorted(times) for day, times in weekdays.items()}
+
+
 @dataclass(frozen=True)
 class NearbyStation:
     """Verified identifiers and label for a search result."""
@@ -181,6 +208,18 @@ class PackstationData:
     weekday_utilization: dict[str, int] | None = None
     station_controls: str | None = None
     station_hours: StationHours | None = None
+    collection_times: dict[str, list[str]] | None = None
+
+    @property
+    def station_name(self) -> str:
+        """Return the numbered station name used in Home Assistant."""
+        label = "Poststation" if self.location_type == POSTSTATION else "Packstation"
+        return f"{label} {self.station_number}"
+
+    @property
+    def title(self) -> str:
+        """Return the station name with its postal code and city."""
+        return f"{self.station_name} · {self.postal_code} {self.city}"
 
     @property
     def total(self) -> int | None:
@@ -201,14 +240,19 @@ class PackstationClient:
     def __init__(self, session: ClientSession) -> None:
         """Initialize the client."""
         self._session = session
+        self._collection_cache: dict[
+            tuple[str, int], tuple[float, dict[str, list[str]]]
+        ] = {}
 
-    async def _get(self, path: str, **params: str | int) -> dict[str, Any]:
+    async def _get(
+        self, path: str, *, request_timeout: int = 20, **params: str | int
+    ) -> dict[str, Any]:
         """Fetch JSON without following redirects to another service."""
         try:
             async with self._session.get(
                 f"{API_BASE}/{path}",
                 params=params,
-                timeout=ClientTimeout(total=20),
+                timeout=ClientTimeout(total=request_timeout),
                 allow_redirects=False,
             ) as response:
                 if response.status in (204, 404):
@@ -236,6 +280,42 @@ class PackstationClient:
             raise InvalidResponse("DHL did not return an object")
         return data
 
+    async def _async_collection_times(
+        self, primary_key: str, poststation_id: object
+    ) -> dict[str, list[str]]:
+        """Check the linked Poststation independently of locker availability."""
+        if type(poststation_id) is not int or not 0 < poststation_id <= 999_999_999:
+            return {}
+        cache_key = (primary_key, poststation_id)
+        expires, cached = self._collection_cache.get(cache_key, (0.0, {}))
+        if monotonic() < expires:
+            return cached
+        key = f"12-{poststation_id}"
+        try:
+            details = await self._get(
+                f"locationByPrimaryKeyPF/{key}",
+                request_timeout=COLLECTION_REQUEST_TIMEOUT,
+            )
+        except RateLimited as err:
+            self._collection_cache[cache_key] = (
+                monotonic() + err.retry_after,
+                {},
+            )
+            return {}
+        except PackstationError:
+            self._collection_cache[cache_key] = (monotonic() + 3600, {})
+            return {}
+        fields = _info_fields(details.get("pfOtherinfos"))
+        times = {}
+        if (
+            details.get("primaryKeyPF") == key
+            and details.get("locationType") == POSTSTATION
+            and fields.get("packstationPrimaryKefPf") == primary_key
+        ):
+            times = _collection_times(details.get("pfTimeinfos"))
+        self._collection_cache[cache_key] = (monotonic() + 86400, times)
+        return times
+
     async def async_nearby(self, postal_code: str) -> dict[str, NearbyStation]:
         """Find up to 20 nearby DHL and DeinFach lockers by postal code."""
         postal_code, _ = normalize_location(postal_code, "1")
@@ -243,35 +323,53 @@ class PackstationClient:
             "nearbySearch",
             address=postal_code,
             maxResults=20,
-            locationType="PACKSTATION,DEIN_FACH",
+            locationType=NEARBY_LOCATION_TYPES,
         )
         locations = result.get("pfLocations")
         if not isinstance(locations, list):
             raise InvalidResponse("Missing locations list")
         stations = {}
         for location in locations[:20]:
-            if (
-                not isinstance(location, dict)
-                or location.get("locationType") not in LOCATION_TYPES
-            ):
+            if not isinstance(location, dict):
                 continue
+            location_type = location.get("locationType")
+            fields = _info_fields(location.get("pfOtherinfos"))
             key = location.get("primaryKeyPF")
-            if not valid_primary_key(key):
+            postal = location.get("zipCode")
+            number = location.get("primaryKeyZipRegion")
+            if location_type == POSTSTATION:
+                # The Poststation record has no number. Use the linked Packstation
+                # identity so discovery and exact lookup configure the same entry.
+                key = fields.get("packstationPrimaryKefPf")
+                if not isinstance(postal, str) or not valid_primary_key(key):
+                    continue
+                prefix = f"1-{postal}"
+                if not key.startswith(prefix):
+                    continue
+                number = key.removeprefix(prefix)
+            elif location_type not in LOCATION_TYPES:
                 continue
-            postal, number = (
-                location.get("zipCode"),
-                location.get("primaryKeyZipRegion"),
-            )
-            if not isinstance(postal, str) or not isinstance(number, str):
+            if (
+                not valid_primary_key(key)
+                or not isinstance(postal, str)
+                or not isinstance(number, str)
+            ):
                 continue
             try:
                 if normalize_location(postal, number) != (postal, number):
                     continue
             except ValueError:
                 continue
-            name = (
-                "DeinFach" if location["locationType"] == "DEIN_FACH" else "Packstation"
-            )
+            if (
+                location_type == "PACKSTATION"
+                and fields.get("packstation_type") == POSTSTATION
+            ):
+                location_type = POSTSTATION
+            name = {
+                "PACKSTATION": "Packstation",
+                "DEIN_FACH": "DeinFach",
+                POSTSTATION: "Poststation",
+            }[location_type]
             address = " ".join(
                 value
                 for field in ("street", "houseNo", "zipCode", "city")
@@ -284,9 +382,10 @@ class PackstationClient:
                 if type(distance) in (int, float) and 0 <= distance <= 1_000_000
                 else ""
             )
-            stations[key] = NearbyStation(
-                postal, number, f"{name} {number} · {address}{suffix}"
-            )
+            if location_type == POSTSTATION or key not in stations:
+                stations[key] = NearbyStation(
+                    postal, number, f"{name} {number} · {address}{suffix}"
+                )
         return stations
 
     async def async_resolve(
@@ -337,6 +436,13 @@ class PackstationClient:
         location_type = self._check_location(data, postal_code, station_number)
         if data.get("primaryKeyPF") != primary_key:
             raise InvalidResponse("Location identifier changed")
+        other_info = data.get("pfOtherinfos")
+        fields = _info_fields(other_info)
+        if (
+            location_type == "PACKSTATION"
+            and fields.get("packstation_type") == POSTSTATION
+        ):
+            location_type = POSTSTATION
         live = data.get("liveStatus")
         if live is None:
             live = {}
@@ -373,7 +479,14 @@ class PackstationClient:
             compartments=counts,
             source_timestamp=timestamp,
             coordinates=_coordinates(data.get("geoPosition")),
-            weekday_utilization=_weekday_utilization(data.get("pfOtherinfos")),
-            station_controls=_station_controls(location_type, data.get("pfOtherinfos")),
+            weekday_utilization=_weekday_utilization(other_info),
+            station_controls=_station_controls(location_type, fields),
             station_hours=_station_hours(data.get("pfTimeinfos")),
+            collection_times=(
+                await self._async_collection_times(
+                    primary_key, data.get("poststationID")
+                )
+                if location_type == POSTSTATION
+                else None
+            ),
         )

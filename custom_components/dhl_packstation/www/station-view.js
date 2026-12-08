@@ -1,4 +1,4 @@
-import { escapeHTML as esc, language, status, SIZES, availableCount } from "./data.js";
+import { escapeHTML as esc, language, stationName, status, SIZES, availableCount } from "./data.js";
 
 import { WEEKDAYS, fitCompartments, scheduledAccess, weeklyWindows } from "./trip.js";
 
@@ -9,6 +9,7 @@ export const COPY = {
     forecastLevels: ["Keine Angabe", "Niedrige Auslastung", "Mittlere Auslastung", "Hohe Auslastung"],
     operation: "Bedienung", controls: { display: "Mit Display", app: "Ohne Display · per App", app_and_display: "Mit Display und App" },
     accessHours: "Zugangszeiten", openingHours: "Öffnungszeiten", unknownHours: "Keine Angabe", aroundClock: "Rund um die Uhr", nextDay: "Folgetag",
+    collectionTimes: "Briefkastenleerung",
     allowLarger: "Größere Fächer erlauben", requireAccess: "Nur während der Zugangszeit melden",
     scheduledAlways: "Zugang rund um die Uhr", scheduledUnknown: "Zugang unbekannt",
     scheduledClosed: "Derzeit kein Zugang",
@@ -34,6 +35,7 @@ export const COPY = {
     forecastLevels: ["No estimate", "Low utilization", "Medium utilization", "High utilization"],
     operation: "Operation", controls: { display: "With display", app: "App only · no display", app_and_display: "With display and app" },
     accessHours: "Access hours", openingHours: "Opening hours", unknownHours: "Not reported", aroundClock: "Open 24/7", nextDay: "next day",
+    collectionTimes: "Mailbox collection",
     allowLarger: "Allow larger compartments", requireAccess: "Notify only during access hours",
     scheduledAlways: "Access 24/7", scheduledUnknown: "Access unknown",
     scheduledClosed: "Currently closed",
@@ -55,6 +57,21 @@ export const COPY = {
   },
 };
 
+function weeklyRows(values, dayLabel) {
+  const groups = [];
+  values.forEach((label, index) => {
+    if (!label) return;
+    const last = groups.at(-1);
+    if (last?.label === label && last.end === index - 1) last.end = index;
+    else groups.push({ start: index, end: index, label });
+  });
+  if (!groups.length) return "";
+  return `<ul class="access-hours">${groups.map(({ start, end, label }) => {
+    const days = start === end ? dayLabel(start) : `${dayLabel(start)}–${dayLabel(end)}`;
+    return `<li><span>${esc(days)}</span><span>${esc(label)}</span></li>`;
+  }).join("")}</ul>`;
+}
+
 function stationProfile(attributes, dayLabel, labels) {
   const controls = attributes?.station_controls;
   const hours = attributes?.station_hours;
@@ -63,21 +80,17 @@ function stationProfile(attributes, dayLabel, labels) {
   if (schedule.every(windows => windows.length === 1 && windows[0][0] === "00:00" && windows[0][1] === "24:00")) {
     times = esc(labels.aroundClock);
   } else if (schedule.some(windows => windows.length)) {
-    const groups = [];
-    schedule.forEach((windows, index) => {
-      const label = windows.map(([start, end]) =>
-        `${start}–${end}${end < start ? ` (${labels.nextDay})` : ""}`).join(", ") || labels.unknownHours;
-      const last = groups.at(-1);
-      if (last?.label === label) last.end = index;
-      else groups.push({ start: index, end: index, label });
-    });
-    times = `<ul class="access-hours">${groups.map(({ start, end, label }) => {
-      const days = start === end ? dayLabel(start) : `${dayLabel(start)}–${dayLabel(end)}`;
-      return `<li><span>${esc(days)}</span><span>${esc(label)}</span></li>`;
-    }).join("")}</ul>`;
+    times = weeklyRows(schedule.map(windows => windows.map(([start, end]) =>
+      `${start}–${end}${end < start ? ` (${labels.nextDay})` : ""}`).join(", ") || labels.unknownHours), dayLabel);
   }
+  const collection = weeklyRows(WEEKDAYS.map(day => {
+    const times = attributes?.collection_times?.[day];
+    return Array.isArray(times) ? times.filter(time => typeof time === "string" &&
+      /^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/.test(time)).join(", ") : "";
+  }), dayLabel);
   return `<dl class="station-profile"><div><dt>${esc(labels.operation)}</dt><dd>${esc(Object.hasOwn(labels.controls, controls) ? labels.controls[controls] : labels.unknownHours)}</dd></div>
-    <div><dt>${esc(hours?.kind === "opening" ? labels.openingHours : labels.accessHours)}</dt><dd>${times}</dd></div></dl>`;
+    <div><dt>${esc(hours?.kind === "opening" ? labels.openingHours : labels.accessHours)}</dt><dd>${times}</dd></div>
+    ${collection ? `<div class="collection-times"><dt>${esc(labels.collectionTimes)}</dt><dd>${collection}</dd></div>` : ""}</dl>`;
 }
 
 export function stationSummary(station, hass, showLocalTrend) {
@@ -120,7 +133,7 @@ export function coordinates(station) {
 export function directions(station, hass) {
   const point = coordinates(station);
   if (!point) return "";
-  const name = `Packstation ${station.meta.station_number}`;
+  const name = stationName(station);
   const destination = encodeURIComponent(point);
   const links = [
     [COPY[language(hass)].apple, `https://maps.apple.com/directions?destination=${destination}`],
