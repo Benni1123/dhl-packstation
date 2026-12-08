@@ -2,7 +2,7 @@
 
 [Deutsch](README.md)
 
-Compare free S, M, L and XL compartments at DHL Packstations and DHL-listed DeinFach lockers in Germany. Add stations by postal code, check where all your parcels fit, and get a Home Assistant notification when a matching station has space.
+Compare free S, M, L and XL compartments at DHL Packstations, DHL Poststations and DHL-listed DeinFach lockers in Germany. Add stations by postal code, check where all your parcels fit, and get a Home Assistant notification when a matching station has space.
 
 This is an independent community project, not an official DHL product. See the verification section for test coverage and remaining field checks.
 
@@ -31,7 +31,7 @@ Missing or invalid counts become unavailable individually. Missing, invalid, or 
 
 - Home Assistant **2026.10.4 or newer** (Python 3.14.2 or newer when running Core yourself).
 - Internet access from Home Assistant to `www.dhl.de` over HTTPS.
-- A DHL Packstation or DeinFach locker listed in the DHL location finder. Live counts depend on what DHL reports for that station.
+- A Packstation, Poststation or DeinFach locker listed in the DHL location finder. Live counts depend on what DHL reports for that station.
 
 ## Installation
 
@@ -39,7 +39,7 @@ Missing or invalid counts become unavailable individually. Missing, invalid, or 
 
 Open **DHL Packstation** with the button or find it under **Settings → Marketplace** on Home Assistant 2026.11 and newer. On older versions, use **HACS**. Choose **Install** in the Marketplace or **Download** in HACS. Restart Home Assistant, then go to **Settings → Devices & services → Add integration → DHL Packstation** to set up your station.
 
-Enter the station's postal code and number. Leave the station number empty to pick a nearby DHL Packstation or DeinFach locker from the search results. Setup uses the public DHL location finder and requires no DHL account or developer key.
+Enter the station's postal code and number. Leave the station number empty to search for nearby Packstations, Poststations and DeinFach lockers. Stations already set up are hidden from the results. Setup uses the public DHL location finder and requires no DHL account or developer key.
 
 To upgrade from a beta or older release, select **0.5.0** in the version picker if needed, restart Home Assistant and reload the dashboard. Existing station entries, entity IDs and card settings carry over.
 
@@ -48,7 +48,7 @@ To upgrade from a beta or older release, select **0.5.0** in the version picker 
 1. Extract the installation ZIP from the latest stable release. Copy its `custom_components/dhl_packstation` folder to `<HA config>/custom_components/dhl_packstation`. The final path must contain `manifest.json` directly inside `dhl_packstation`.
 2. Restart Home Assistant after this manual installation.
 3. Go to **Settings → Devices & services → Add integration → DHL Packstation**.
-4. Enter the postal code **of the station** and its number, or leave the number blank to choose from nearby DHL and DeinFach lockers. Repeat for additional stations.
+4. Enter the postal code **of the station** and its number, or leave the number blank to choose from nearby Packstations, Poststations and DeinFach lockers. Repeat for additional stations.
 5. Open the device to see its entities. Diagnostics may appear in a separate section.
 
 No YAML configuration is used. If you tried the earlier REST example, remove that example yourself after verifying the new integration; its entities are separate and are not migrated or deleted automatically.
@@ -62,9 +62,11 @@ Edit a dashboard → Add card, then choose:
 - **DHL Packstation · Freie Fächer**: the single-station card, with four yellow compartment shapes, availability icons, timestamp, help dialog and collapsible header.
 - **DHL Packstation · Mehrere Stationen**: compact rows for comparing several stations, with S/M/L/XL, address, timestamp and separate freshness status per station.
 
+For Poststations, the station details show **Mailbox collection** below **Access hours** when DHL provides collection times.
+
 Use the visual card editor to select a station or restrict the overview to selected stations. In the overview editor, use the up and down buttons to reorder selected stations. The card follows the order of the `stations` list, including existing lists. Without a selection, the overview shows all configured stations in the default order (postal code, then station number). Above five compartments, the default is “many free”, as on DHL's page. Turn on exact counts in the editor if preferred. Renaming an entity or changing the system language does not break the station-to-sensor mapping. Clicking a compartment opens the corresponding HA more-info dialog.
 
-Enter custom display names under **Select stations** in the overview card editor. The names apply only to that card. Leave a field blank to use the DHL location name or city. In YAML, `station_names` maps station identifiers to custom names.
+Use the pencil button under **Select stations** in the overview card editor to enter a custom display name. The name applies only to that card. Leave the field blank to use the DHL location name or city. In YAML, `station_names` maps station identifiers to custom names.
 
 The cards use HA theme colors in light and dark mode. Unknown/stale/unreachable values have distinct neutral states and never appear as zero. Yellow shape heights illustrate compartment **size**, not occupancy.
 

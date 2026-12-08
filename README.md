@@ -2,7 +2,7 @@
 
 [English README](README.en.md) · [Aktueller stabiler Release](https://github.com/TimMixedIt/dhl-packstation/releases/latest) · [Installationsanleitung](docs/INSTALLATION_DE.md)
 
-Diese Home-Assistant-Integration zeigt freie Fächer in den Größen **S, M, L und XL** an DHL-Packstationen und an von DHL gelisteten DeinFach-Automaten in Deutschland. Du kannst mehrere Standorte vergleichen, Zugangszeiten nachsehen und dich benachrichtigen lassen, sobald deine Pakete an einer Station Platz haben.
+Diese Home-Assistant-Integration zeigt freie Fächer in den Größen **S, M, L und XL** an DHL-Packstationen, DHL-Poststationen und von DHL gelisteten DeinFach-Automaten in Deutschland. Du kannst mehrere Standorte vergleichen, Zugangszeiten nachsehen und dich benachrichtigen lassen, sobald deine Pakete an einer Station Platz haben.
 
 Die Integration ist ein unabhängiges Community-Projekt.
 
@@ -14,7 +14,7 @@ Die Integration ist ein unabhängiges Community-Projekt.
 
 1. Öffne **DHL Packstation** über den Button oder über **Einstellungen → Marketplace**. Bei Home Assistant vor 2026.11 findest du die Integration in **HACS**. Wähle **Installieren** im Marketplace bzw. **Herunterladen** in HACS.
 2. Starte Home Assistant neu und öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → DHL Packstation**.
-3. Gib die **PLZ der Station** und die Stationsnummer ein. Lässt du die Nummer leer, kannst du einen DHL- oder DeinFach-Automaten aus der Umgebungsliste wählen. Für weitere Stationen fügst du die Integration erneut hinzu.
+3. Gib die **PLZ der Station** und die Stationsnummer ein. Lässt du die Nummer leer, kannst du Packstationen, Poststationen und DeinFach-Automaten in der Umgebung suchen. Bereits eingerichtete Stationen werden ausgeblendet. Für weitere Stationen fügst du die Integration erneut hinzu.
 
 Voraussetzung ist **Home Assistant 2026.10.4 oder neuer**. Für eine selbst verwaltete Core-Installation brauchst du Python ab 3.14.2. Home Assistant muss `www.dhl.de` per HTTPS erreichen können. Die Einrichtung nutzt den öffentlichen DHL-Standortfinder. Ein DHL-Konto oder Entwicklerschlüssel ist dafür entbehrlich.
 
@@ -44,6 +44,8 @@ Die Integration lädt beide Karten automatisch. Wenn du die Integration gerade e
 - **DHL Packstation · Freie Fächer** zeigt eine Station mit Fachgrößen, Datenstand, Bedienung und Zugangszeiten.
 - **DHL Packstation · Mehrere Stationen** vergleicht mehrere Standorte und bietet Paketalarm und Standortkarte. Ein Tipp auf den Stationsnamen öffnet Adresse, Zugangszeiten und Routenlinks.
 
+Bei Poststationen zeigen die Stationsdetails unter **Zugangszeiten** auch die **Briefkastenleerung**, sofern DHL Leerungszeiten meldet.
+
 Im Karteneditor legst du die Stationen und ihre Reihenfolge fest. Ohne Auswahl sortiert die Karte alle eingerichteten Stationen nach PLZ und Nummer. Unter **Anzeige** kannst du genaue Fachzahlen statt „viele frei“ einschalten und Paketalarm und Standortkarte getrennt ein- oder ausblenden. Ein laufender Alarm läuft beim Ausblenden weiter.
 
 | Einzelkarte | Mehrstationskarte |
@@ -63,7 +65,7 @@ show_package_alarm: true
 
 Für die Einzelkarte nutzt du `type: custom:dhl-packstation-card` und `station` mit einer Stationskennung. Die Kennung findest du im Entitätsattribut `dhl_packstation_id`.
 
-Im Editor der Mehrstationskarte kannst du unter **Stationen auswählen** eigene Anzeigenamen eintragen. Sie gelten nur für diese Karte. Leere Felder verwenden weiterhin den DHL-Standortnamen oder den Ort.
+Im Editor der Mehrstationskarte kannst du unter **Stationen auswählen** über das Stiftsymbol eigene Anzeigenamen eintragen. Sie gelten nur für diese Karte. Leere Felder verwenden weiterhin den DHL-Standortnamen oder den Ort.
 
 ## Paketalarm und Stationsvergleich
 
