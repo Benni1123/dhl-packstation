@@ -9,6 +9,31 @@ const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = (minute) => [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, "0")).join(":");
 
+function stationTime(now) {
+  const parts = Object.fromEntries(STATION_CLOCK.formatToParts(now).map(({ type, value }) => [type, value]));
+  return { day: WEEKDAYS.indexOf(parts.weekday.toLowerCase()), minute: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+export function collectionTimes(schedule, day) {
+  const times = schedule?.[WEEKDAYS[day]];
+  return Array.isArray(times) ? times.filter(time => typeof time === "string" && (time === "24:00" || CLOCK_TIME.test(time))) : [];
+}
+
+export function nextCollection(schedule, now = new Date()) {
+  const { day, minute } = stationTime(now);
+  // Include next week's occurrence if today's deadline has passed.
+  let next = Infinity;
+  for (let offset = 0; offset <= 7; offset++) {
+    for (const time of collectionTimes(schedule, (day + offset + 7) % 7)) {
+      const deadline = offset * DAY_MINUTES + minutes(time);
+      if (deadline > minute) next = Math.min(next, deadline);
+    }
+  }
+  if (!Number.isFinite(next)) return null;
+  const offset = Math.floor(next / DAY_MINUTES);
+  return { offset, weekday: (day + offset) % 7, time: clock(next % DAY_MINUTES) };
+}
+
 export function weeklyWindows(hours) {
   return WEEKDAYS.map(day => {
     const windows = hours?.weekdays?.[day];
@@ -22,9 +47,7 @@ export function weeklyWindows(hours) {
 
 export function scheduledAccess(hours, now = new Date()) {
   if (hours?.kind !== "access") return { state: "unknown" };
-  const parts = Object.fromEntries(STATION_CLOCK.formatToParts(now).map(({ type, value }) => [type, value]));
-  const day = WEEKDAYS.indexOf(parts.weekday.toLowerCase());
-  const minute = Number(parts.hour) * 60 + Number(parts.minute);
+  const { day, minute } = stationTime(now);
   const schedule = weeklyWindows(hours);
   const intervals = [];
   for (let offset = -1; offset <= 7; offset++) {

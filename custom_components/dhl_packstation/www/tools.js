@@ -36,6 +36,7 @@ class PackstationTools extends HTMLElement {
       && stations.length > 0
       && all.some(item => item.entities.source_timestamp || item.entities.free_total);
     this._showMap = config.show_station_map !== false;
+    this._navigation = config.navigation;
     if (this._map) this._map.hass = hass;
     this._render();
     this.refreshFit();
@@ -156,7 +157,7 @@ class PackstationTools extends HTMLElement {
     ]));
     const match = this._all.find((item) => item.id === this._alarm.match);
     const matchName = match ? match.customName || stationName(match) : "";
-    const signature = JSON.stringify([labels.alarm, this._alarm, matchName, stations, notifications, locations, this._showAlarm, this._showMap]);
+    const signature = JSON.stringify([labels.alarm, this._alarm, matchName, stations, notifications, locations, this._showAlarm, this._showMap, this._navigation]);
     if (signature === this._signature) return;
     this._signature = signature;
     if ((this._activePanel === "alarm" && !this._showAlarm) || (this._activePanel === "map" && !this._showMap)) this._activePanel = null;
@@ -174,7 +175,7 @@ class PackstationTools extends HTMLElement {
         ${this._showMap ? toolButton("map", labels.map, "mdi:map-outline") : ""}
       </div>
       ${this._showAlarm ? alarmPanel(labels, { state, requested, matchName, compartments: this._alarm.compartments, stations, selected: this._selected, draft, notifications }) : ""}
-      ${this._showMap ? mapPanel(labels, mapItems, this._hass) : ""}`;
+      ${this._showMap ? mapPanel(labels, mapItems, this._hass, this._navigation) : ""}`;
     this._mapEntities = mapItems.map(item => ({ entity: item.entities.free_total.entityId, name: item.customName || stationName(item), label_mode: "state" }));
     if (locations === this._locations && this._map) this.shadowRoot.querySelector(".map-content")?.append(this._map);
     else this._map = null;

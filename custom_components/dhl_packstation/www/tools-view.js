@@ -47,7 +47,8 @@ export const toolsStyles = `<style>
   .routes li { padding:8px 0; font-size:13px; overflow-wrap:anywhere; }
   .routes li:last-child { border-bottom:0; padding-bottom:0; }
   .directions { display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:4px; }
-  .directions a { display:inline-flex; align-items:center; min-height:28px; padding:0 8px; border:1px solid var(--divider-color,#888); border-radius:6px; font-size:12px; color:var(--primary-text-color,#222); }
+  .directions a { display:inline-flex; align-items:center; min-height:36px; padding:0 10px; border:1px solid var(--divider-color,#888); border-radius:6px; font-size:13px; font-weight:600; color:inherit; text-decoration:none; }
+  .directions a:hover { background:var(--secondary-background-color,#2d2d2d); }
   @media (forced-colors:active) { input[type=number],select,.tool,.submit { border-color:ButtonText; } }
 </style>`;
 
@@ -80,10 +81,10 @@ export function alarmPanel(labels, { state, requested, matchName, compartments, 
   </form></section>`;
 }
 
-export function mapPanel(labels, stations, hass) {
+export function mapPanel(labels, stations, hass, navigation) {
   return `<section id="map" class="panel map" aria-label="${esc(labels.map)}" hidden>
     ${stations.length ? `<div class="map-content"></div><p class="map-feedback" role="status" hidden></p><ul class="routes">
-      ${stations.map(item => `<li><strong>${esc(stationName(item))} · ${esc(item.customName || item.meta.location_name || item.meta.city || item.meta.postal_code)}</strong>${directions(item, hass)}</li>`).join("")}
+      ${stations.map(item => `<li><strong>${esc(stationName(item))} · ${esc(item.customName || item.meta.location_name || item.meta.city || item.meta.postal_code)}</strong>${directions(item, hass, navigation)}</li>`).join("")}
     </ul>` : `<p class="map-feedback">${esc(labels.coordinates)}</p>`}
   </section>`;
 }

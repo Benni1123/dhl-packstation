@@ -1,4 +1,12 @@
 export const SIZES = ["s", "m", "l", "xl"];
+export const COLUMNS = [...SIZES, "total"];
+export const NAVIGATION = ["apple", "google", "osm"];
+
+export function navigationApps(value = "both") {
+  if (Array.isArray(value)) return value;
+  if (value === "both") return ["apple", "google"];
+  return value === "none" ? [] : [value];
+}
 
 const translations = {
   de: {
@@ -17,6 +25,15 @@ const translations = {
     orderHint: "Mit den Pfeilen legst du die Reihenfolge der ausgewählten Stationen fest.",
     displayName: "Anzeigename", editName: "Name ändern", nameHint: "Ein leeres Feld verwendet den Standardnamen.",
     cardOptions: "Anzeige", showAlarm: "Paketalarm anzeigen", showMap: "Standortkarte anzeigen", showDisclaimer: "Hinweis zu freien Fächern anzeigen",
+    columns: "Spalten", columnHint: "Wähle die sichtbaren Spalten und ändere ihre Reihenfolge mit den Pfeilen.",
+    totalColumn: "Gesamt", showColumn: name => `${name} anzeigen`,
+    showAccess: "Aktuellen Zugang in der Übersicht anzeigen", showCollection: "Nächste Briefkastenleerung anzeigen",
+    staleShort: "Daten veraltet",
+    updateDisplay: "DHL-Datenstand", updateOff: "Ausblenden", updateAbsolute: "Datum und Uhrzeit", updateRelative: "Zeit seit der Aktualisierung",
+    favorite: "Favorit", favoritesOnly: "Nur Favoriten",
+    navigation: "Navigation", navigationApple: "Apple Karten", navigationHint: "Ohne Auswahl werden keine Navigationsbuttons angezeigt.",
+    cardHeader: "Kartenkopf", showTitle: "Überschrift anzeigen", allowCollapse: "Ganze Karte einklappbar",
+    overviewDetails: "Unter dem Stationsnamen", features: "Funktionen",
   },
   en: {
     free: "Free compartments", overview: "Packstations", sizes: "Compartment sizes:",
@@ -34,6 +51,15 @@ const translations = {
     orderHint: "Use the arrows to set the order of the selected stations.",
     displayName: "Display name", editName: "Change name", nameHint: "Leave the field blank to use the default name.",
     cardOptions: "Display", showAlarm: "Show package alarm", showMap: "Show station map", showDisclaimer: "Show compartment availability notice",
+    columns: "Columns", columnHint: "Choose which columns to show and use the arrows to reorder them.",
+    totalColumn: "Total", showColumn: name => `Show ${name}`,
+    showAccess: "Show current access in the overview", showCollection: "Show next mailbox collection",
+    staleShort: "Data stale",
+    updateDisplay: "DHL observation", updateOff: "Hidden", updateAbsolute: "Date and time", updateRelative: "Time since last update",
+    favorite: "Favorite", favoritesOnly: "Favorites only",
+    navigation: "Directions", navigationApple: "Apple Maps", navigationHint: "Leave all apps unchecked to hide the directions buttons.",
+    cardHeader: "Card header", showTitle: "Show heading", allowCollapse: "Allow collapsing the whole card",
+    overviewDetails: "Below the station name", features: "Features",
   },
 };
 
@@ -42,6 +68,18 @@ export function language(hass) {
 }
 
 export function text(hass) { return translations[language(hass)]; }
+
+export function columnLabel(column, labels) {
+  return column === "total" ? labels.totalColumn : column.toUpperCase();
+}
+
+export function columnSetting(column) {
+  return column === "total" ? "show_total" : `show_size_${column}`;
+}
+
+export function columnVisible(column, config) {
+  return config[columnSetting(column)] ?? column !== "total";
+}
 
 export function stationName(station) {
   const { location_type, station_number } = station.meta;
@@ -110,14 +148,41 @@ export function timestamp(station, hass) {
   return formatted + (language(hass) === "de" ? " Uhr" : "");
 }
 
+export function relativeTimestamp(station, hass, now) {
+  const observed = Date.parse(station.entities.source_timestamp?.state);
+  if (!Number.isFinite(observed)) return text(hass).noTimestamp;
+  const minutes = Math.max(0, Math.floor((now.getTime() - observed) / 60_000));
+  const formatter = new Intl.RelativeTimeFormat(language(hass), { numeric: "auto", style: "short" });
+  if (minutes < 60) return formatter.format(-minutes, "minute");
+  if (minutes < 1440) return formatter.format(-Math.floor(minutes / 60), "hour");
+  return formatter.format(-Math.floor(minutes / 1440), "day");
+}
+
 export function validateConfig(config, overview) {
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   if (config.station !== undefined && (typeof config.station !== "string" || !config.station.trim())) throw new Error("station must be a station identifier");
   if (config.title !== undefined && typeof config.title !== "string") throw new Error("title must be text");
-  for (const key of overview ? ["show_exact", "show_disclaimer", "show_package_alarm", "show_station_map"] : ["show_exact", "show_disclaimer"]) {
+  const switches = ["show_exact", "show_disclaimer", "show_title", "collapsible"];
+  if (overview) switches.push("show_package_alarm", "show_station_map", "show_access_hours", "show_collection_times", "show_last_updated", "relative_last_updated", ...COLUMNS.map(columnSetting));
+  for (const key of switches) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") throw new Error(`${key} must be true or false`);
   }
-  if (overview && config.stations !== undefined && (!Array.isArray(config.stations) || config.stations.some((id) => typeof id !== "string" || !id.trim()))) throw new Error("stations must be a list of station identifiers");
+  if (overview && config.column_order !== undefined && (!Array.isArray(config.column_order) ||
+      config.column_order.length !== COLUMNS.length ||
+      !COLUMNS.every(column => config.column_order.includes(column)))) {
+    throw new Error("column_order must contain s, m, l, xl and total exactly once");
+  }
+  if (config.navigation !== undefined) {
+    const apps = navigationApps(config.navigation);
+    if (apps.some(app => !NAVIGATION.includes(app)) || new Set(apps).size !== apps.length) {
+      throw new Error(`navigation must select from: ${NAVIGATION.join(", ")}`);
+    }
+  }
+  for (const key of overview ? ["stations", "favorites"] : []) {
+    if (config[key] !== undefined && (!Array.isArray(config[key]) || config[key].some(id => typeof id !== "string" || !id.trim()))) {
+      throw new Error(`${key} must be a list of station identifiers`);
+    }
+  }
   if (overview && config.station_names !== undefined) {
     const names = config.station_names;
     if (!names || typeof names !== "object" || Array.isArray(names) ||
