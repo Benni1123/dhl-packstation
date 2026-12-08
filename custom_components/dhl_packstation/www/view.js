@@ -75,7 +75,7 @@ export function overviewView(items, config, hass) {
           const value = isTotal ? total : availableCount(station, column);
           const entity = (isTotal ? totalSensor : station.entities[`free_${column}`])?.entityId;
           const displayed = value === null ? "–" : !isTotal && value > 5 && !config.show_exact ? "6+" : value;
-          return `<button type="button" class="metric ${isTotal ? "total-metric " : ""}${value > 0 ? "available" : value === null ? "unknown" : "empty"}" data-action="more-info" data-entity="${esc(entity)}" aria-label="${esc(`${columnLabel(column, labels)}, ${accessibleName}, ${countLabel(value, true, labels)}`)}" ${entity ? "" : "disabled"}>${displayed}</button>`;
+          return `<button type="button" class="metric ${isTotal ? "total-metric " : ""}${value > 0 ? "available" : value === null ? "unknown" : "empty"}" data-action="more-info" data-entity="${esc(entity)}" aria-label="${esc(`${displayed} · ${columnLabel(column, labels)}, ${accessibleName}, ${countLabel(value, true, labels)}`)}" ${entity ? "" : "disabled"}>${displayed}</button>`;
         }).join("");
         return `<section class="station" ${favorites.has(station.id) ? "data-favorite" : ""} aria-label="${esc(accessibleName)}">
           <div class="compare-row"><button type="button" class="station-toggle" data-action="station-details" data-entity="${esc(station.id)}" aria-expanded="false" aria-controls="station-${index}">
