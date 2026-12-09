@@ -75,6 +75,7 @@ ALARM_FIELDS = {
     probatio.Optional("expires", default=""): _expiry_choice,
     **{probatio.Optional(size, default=0): _count for size in COMPARTMENTS},
 }
+NAVIGATION_APPS = ("apple", "google", "osm")
 
 
 def _template_name(value: str) -> str:
@@ -134,7 +135,12 @@ class PackstationActivity:
             DOMAIN,
             "start_alarm",
             self._async_start,
-            schema=probatio.Schema(ALARM_FIELDS),
+            schema=probatio.Schema(
+                {
+                    **ALARM_FIELDS,
+                    probatio.Optional("navigation"): [probatio.In(NAVIGATION_APPS)],
+                }
+            ),
         )
         async_register_admin_service(self.hass, DOMAIN, "stop_alarm", self._async_stop)
         if websocket_api.DOMAIN in self.hass.config.components:
@@ -226,6 +232,8 @@ class PackstationActivity:
                 raise HomeAssistantError("Stop the current package alarm first")
             deadline = _deadline(call.data["expires"], dt_util.utcnow())
             self.alarm = {"status": "waiting", **request}
+            if "navigation" in call.data:
+                self.alarm["navigation"] = list(dict.fromkeys(call.data["navigation"]))
             if deadline:
                 self.alarm["expires_at"] = deadline.isoformat()
             await self._async_save_alarm()
@@ -372,18 +380,25 @@ class PackstationActivity:
             f"{station}\n{data.address}\n{compartments}\n{access_text}\nDHL: {stamp}"
         )
         payload: dict = {"title": title, "message": message}
-        if data.coordinates is not None:
-            destination = quote(f"{data.coordinates[0]},{data.coordinates[1]}", safe="")
-            routes = [
-                (
+        navigation = request.get("navigation", NAVIGATION_APPS)
+        if navigation and data.coordinates is not None:
+            lat, lon = data.coordinates
+            destination = quote(f"{lat},{lon}", safe="")
+            providers = {
+                "apple": (
                     "Apple Karten" if german else "Apple Maps",
                     f"https://maps.apple.com/directions?destination={destination}",
                 ),
-                (
+                "google": (
                     "Google Maps",
                     f"https://www.google.com/maps/dir/?api=1&destination={destination}",
                 ),
-            ]
+                "osm": (
+                    "OpenStreetMap",
+                    f"https://www.openstreetmap.org/directions?to={destination}#map=18/{lat}/{lon}",
+                ),
+            }
+            routes = [providers[app] for app in navigation]
             if request["notifier"] == "none":
                 links = " · ".join(f"[{label}]({url})" for label, url in routes)
                 payload["message"] = f"{message}\n\n{links}"

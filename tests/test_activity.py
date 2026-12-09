@@ -88,13 +88,28 @@ async def test_waiting_alarm_ignores_stale_matches_and_persists(
     assert restored.alarm_state["match"] == STATION
 
 
-async def test_alarm_immediate_inbox_and_cancel(hass, entry, mock_dhl):
+@pytest.mark.parametrize("navigation", [["osm"], []])
+async def test_alarm_immediate_inbox_and_cancel(
+    hass, entry, mock_dhl, station, navigation
+):
+    station["geoPosition"] = {"latitude": 49.4, "longitude": 8.4}
+    mock_dhl.clear_requests()
+    mock_dhl.get(DETAIL_URL, json=station)
     await setup(hass, entry)
     assert await async_setup_component(hass, "persistent_notification", {})
+    inbox = AsyncMock()
+    hass.services.async_register("persistent_notification", "create", inbox)
     await hass.services.async_call(
-        DOMAIN, "start_alarm", {"stations": [STATION], "m": 2}, blocking=True
+        DOMAIN,
+        "start_alarm",
+        {"stations": [STATION], "m": 2, "navigation": navigation},
+        blocking=True,
     )
     assert hass.data[DOMAIN].alarm_state["status"] == "matched"
+    inbox.assert_awaited_once()
+    message = inbox.call_args.args[0].data["message"]
+    assert ("[OpenStreetMap](" in message) == bool(navigation)
+    assert "Apple Maps" not in message and "Google Maps" not in message
     await hass.services.async_call(
         DOMAIN, "start_alarm", {"stations": [STATION], "m": 99}, blocking=True
     )
@@ -107,8 +122,9 @@ async def test_alarm_immediate_inbox_and_cancel(hass, entry, mock_dhl):
     assert hass.data[DOMAIN].alarm_state == {}
 
 
+@pytest.mark.parametrize("navigation", [None, ["osm"], []])
 async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
-    hass, entry, mock_dhl, station, freezer
+    hass, entry, mock_dhl, station, freezer, navigation
 ):
     notify = AsyncMock()
     hass.services.async_register("notify", "mobile_app_test", notify)
@@ -135,6 +151,7 @@ async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
             "notifier": "mobile_app_test",
             "allow_larger": True,
             "require_access": True,
+            **({"navigation": navigation} if navigation is not None else {}),
         },
         blocking=True,
     )
@@ -157,10 +174,21 @@ async def test_alarm_waits_for_access_and_sends_route_for_larger_compartments(
     payload = notify.call_args.args[0].data
     assert "2× M · 1× L" in payload["message"]
     assert "21:00" in payload["message"]
-    assert [action["uri"] for action in payload["data"]["actions"]] == [
+    default_routes = [
         "https://maps.apple.com/directions?destination=49.4%2C8.4",
         "https://www.google.com/maps/dir/?api=1&destination=49.4%2C8.4",
+        "https://www.openstreetmap.org/directions?to=49.4%2C8.4#map=18/49.4/8.4",
     ]
+    expected = (
+        default_routes
+        if navigation is None
+        else default_routes[-1:]
+        if navigation
+        else []
+    )
+    assert [
+        action["uri"] for action in payload.get("data", {}).get("actions", [])
+    ] == expected
 
 
 @pytest.mark.parametrize(

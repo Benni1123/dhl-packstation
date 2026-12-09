@@ -832,6 +832,7 @@ async def main():
                     "xl": 0,
                     "stations": ["1-67141189", "1-33104182", "1-35460101"],
                     "notifier": "mobile_app_test_phone",
+                    "navigation": ["apple", "google"],
                 },
             }, call
             await page.evaluate("""() => {

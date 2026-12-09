@@ -1,4 +1,4 @@
-import { SIZES, escapeHTML as esc, language, stationName } from "./data.js";
+import { SIZES, escapeHTML as esc, language, navigationApps, stationName } from "./data.js";
 import { COPY, coordinates, fitLabel, packageFit, stationAccess } from "./station-view.js";
 import { alarmPanel, mapPanel, toolButton, toolsStyles } from "./tools-view.js";
 
@@ -248,6 +248,7 @@ class PackstationTools extends HTMLElement {
     const button = event.submitter;
     if (button) button.disabled = true;
     try {
+      if (!active) payload.navigation = navigationApps(this._navigation);
       await this._hass.callService("dhl_packstation", active ? "stop_alarm" : "start_alarm", payload);
       this._feedback("");
     } catch {
